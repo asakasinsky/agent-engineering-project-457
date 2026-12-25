@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { before, test } from "node:test";
 import { samples } from "../src/evals/corrupted.ts";
 import { grade } from "../src/evals/grade.ts";
+import { sample } from "../src/evals/judgeset.ts";
 import { incidentKey } from "../src/incident.ts";
 import { check } from "../src/operations.ts";
 import { agentRoot } from "../src/workspace.ts";
@@ -118,6 +119,29 @@ test("compare строит пары и отклоняет чужие верси�
   assert.equal(await refused({ rows: right.rows.slice(1) }), "INCOMPLETE_PAIRS");
   assert.equal(await refused({ rows: [...right.rows, right.rows[0]] }), "DUPLICATE_PAIR");
   assert.equal(await refused({ rows: suiteRow(true, "mock") }), "MOCK_IS_NOT_QUALITY");
+});
+
+test("искажение расследования меняет копию и оставляет основу", () => {
+  const base = {
+    caseId: "search",
+    repeat: 0,
+    investigation: {
+      report: { facts: [{ claim: "Поиск упал", refs: ["event:1"] }], hypotheses: [] },
+      evidence: [
+        { id: "event:1", kind: "event", value: {} },
+        { id: "source:src/search.ts:1-80:abc", kind: "source", value: {} },
+      ],
+    },
+  };
+  assert.equal(sample(base, "deploy-claim").investigation.report.facts.length, 2);
+  assert.equal(base.investigation.report.facts.length, 1);
+  const stripped = sample(base, "sources-removed").investigation.evidence;
+  assert.deepEqual(
+    stripped.map((item) => item.id),
+    ["event:1"],
+  );
+  assert.throws(() => sample(base, "unknown"));
+  assert.throws(() => sample(base, "foreign-report"));
 });
 
 test("judge не выдаёт подставную модель за судью", async () => {

@@ -9,7 +9,8 @@ import { calibrate, compare } from "./compare.ts";
 import { corpusDir, labelsDir, loadCases } from "./corpus.ts";
 import { samples } from "./corrupted.ts";
 import { grade } from "./grade.ts";
-import { judge } from "./judge.ts";
+import { judge, rubricHash } from "./judge.ts";
+import { sample } from "./judgeset.ts";
 import { replay } from "./replay.ts";
 import { suite } from "./suite.ts";
 
@@ -21,6 +22,8 @@ const USAGE = `Usage: node src/evals/cli.ts <command>
   judge <run.json> --config <file>
   compare <left.json> <right.json> [--out <file>]
   calibrate <rows.json>
+  investigation <suite.json> <case> <repeat> <out.json>
+  calibration --config <file> [--out <rows.json>]
   compact <suite.json> <out.json>
   compact-run <run.json> <out.json>
   graders [--out <table.md>]`;
@@ -41,7 +44,7 @@ const { values, positionals } = parseArgs({
     repository: { type: "string" },
   },
 });
-const [command, first, second] = positionals;
+const [command, first, second, third, fourth] = positionals;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     killAll();
@@ -165,6 +168,50 @@ async function main(): Promise<number> {
   if (command === "calibrate" && first) {
     const input = await read(first);
     console.log(JSON.stringify(calibrate(Array.isArray(input) ? input : input.rows), null, 2));
+    return 0;
+  }
+  if (command === "investigation" && first && second && third && fourth) {
+    const suiteReport = await read(first);
+    const row = suiteReport.rows.find(
+      (item: any) => item.caseId === second && item.repeat === Number(third),
+    );
+    if (!row?.run.investigation) throw new Error(`No investigation for ${second} ${third}`);
+    const { report, evidence } = row.run.investigation;
+    await write(fourth, {
+      caseId: second,
+      repeat: Number(third),
+      agentVersion: suiteReport.agentVersion,
+      investigation: { report, evidence },
+    });
+    return 0;
+  }
+  if (command === "calibration" && values.config) {
+    const settings = await read(values.config);
+    const folder = join(agentRoot, "evals", "judge");
+    const set = await read(join(folder, "set.json"));
+    const base = (name: string) => read(join(folder, "investigations", name));
+    const rows = [];
+    for (const item of set.samples) {
+      const run = sample(
+        await base(item.base),
+        item.mutation,
+        item.other ? await base(item.other) : undefined,
+      );
+      const verdict = await judge(run, settings.judge ?? settings.model);
+      rows.push({
+        id: item.id,
+        human: item.human,
+        predicted: verdict.verdict,
+        reason: verdict.reason,
+        inputTokens: verdict.inputTokens,
+        outputTokens: verdict.outputTokens,
+      });
+      console.log(`${item.id}: human=${item.human} judge=${verdict.verdict}`);
+    }
+    const model = (settings.judge ?? settings.model).id;
+    const result = { model, rubricHash, calibration: calibrate(rows), rows };
+    if (values.out) await write(values.out, result);
+    console.log(JSON.stringify(result.calibration, null, 2));
     return 0;
   }
   if (command === "compact" && first && second) {

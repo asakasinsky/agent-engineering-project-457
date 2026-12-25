@@ -1,0 +1,15 @@
+{
+  "name": "unrouted-investigation",
+  "model": {
+    "provider": "compatible",
+    "id": "deepseek-v4.1-flash",
+    "baseUrl": "https://opencode.ai/inference/openai/v1"
+  },
+  "config": {
+    "maxTurns": 25,
+    "maxToolCalls": 50,
+    "maxModelCalls": 40,
+    "timeoutMs": 600000,
+    "investigateUnrouted": true
+  }
+}
