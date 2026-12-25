@@ -1,0 +1,772 @@
+{
+ "caseId": "checkout",
+ "repeat": 1,
+ "agentVersion": "2a3bebe796e5b4ab080d222eba2d14e88fbce972",
+ "investigation": {
+  "report": {
+   "incidentKey": "21c6e218b04eb24550992993",
+   "title": "POST /api/orders падает с TypeError: checkout безусловно вызывает trim() у отсутствующего coupon",
+   "facts": [
+    {
+     "claim": "Событие event:386865cfa2ca4289a6e6c95d631b6fa5 — TypeError \"Cannot read properties of undefined (reading 'trim')\" в checkout (src/checkout.ts:8:32), транзакция POST /api/orders, маршрут /api/orders, релиз ab737aa6cbdadb8c180965a906afe8339d780a74.",
+     "refs": [
+      "event:386865cfa2ca4289a6e6c95d631b6fa5"
+     ]
+    },
+    {
+     "claim": "Стек указывает: обработчик /api/orders в src/server.ts строка 89 вызывает checkout((await body(request)) as Checkout), то есть приведение типа без валидации распарсенного JSON.",
+     "refs": [
+      "event:386865cfa2ca4289a6e6c95d631b6fa5",
+      "source:src/server.ts:78-140:9984caab8cb2"
+     ]
+    },
+    {
+     "claim": "Функция body() возвращает JSON.parse(...) без проверки формы объекта, поэтому отсутствие поля coupon доходит до бизнес-логики как undefined.",
+     "refs": [
+      "source:src/server.ts:1-80:294a6b3afd5b"
+     ]
+    },
+    {
+     "claim": "Тип Checkout объявляет coupon необязательным (coupon?: string), но checkout использует non-null assertion: const coupon = input.coupon!.trim().toUpperCase() — при отсутствии coupon это обращение к undefined.",
+     "refs": [
+      "source:src/checkout.ts:1-80:fc95c7d4f7e7"
+     ]
+    },
+    {
+     "claim": "До падения выполняется calculateCart(input.items), значит ошибка возникла не в расчёте корзины, а именно на строке с coupon.",
+     "refs": [
+      "source:src/checkout.ts:1-80:fc95c7d4f7e7",
+      "source:src/cart.ts:1-80:32ff8e81ba08"
+     ]
+    },
+    {
+     "claim": "Клиентский код public/app.js формирует тело заказа так, что поле coupon отсутствует при пустом поле формы: { items: [...], ...(coupon ? { coupon } : {}) }, т.е. штатный сценарий без купона отправляет запрос без coupon.",
+     "refs": [
+      "source:public/app.js:1-80:c8b219394984"
+     ]
+    },
+    {
+     "claim": "В запросе события указан content-length 40 при content-type application/json; автотест в tests/application.test.ts проверяет POST /api/orders только с coupon: \"WELCOME\" (ожидается 201 и total 216000), случая без coupon в тестах нет.",
+     "refs": [
+      "event:386865cfa2ca4289a6e6c95d631b6fa5",
+      "source:tests/application.test.ts:81-140:032c370c9b87"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "claim": "Тело запроса инцидента — {\"items\":[{\"productId\":1,\"quantity\":1}]} без поля coupon: его длина ровно 40 байт, что совпадает с content-length запроса и с телом, которое формирует public/app.js при пустом купоне.",
+     "refs": [
+      "event:386865cfa2ca4289a6e6c95d631b6fa5",
+      "source:public/app.js:1-80:c8b219394984"
+     ],
+     "check": "Воспроизвести POST /api/orders с телом {\"items\":[{\"productId\":1,\"quantity\":1}]} (40 байт) и убедиться, что ответ 500 и событие с той же ошибкой в checkout.ts:8; либо включить логирование тела запроса в body()."
+    },
+    {
+     "claim": "Проблема воспроизводится и для coupon: null, и для coupon: \"\", так как non-null assertion не защищает от null, а пустая строка не является ошибкой только по случайности.",
+     "refs": [
+      "source:src/checkout.ts:1-80:fc95c7d4f7e7"
+     ],
+     "check": "Прогнать через checkout варианты: coupon отсутствует, coupon: null, coupon: \"   \", coupon: \"welcome\"; ожидать TypeError для первых двух."
+    }
+   ],
+   "questions": [
+    "Какое именно тело запроса отправил клиент в событии event:386865cfa2ca4289a6e6c95d631b6fa5 (тело запроса в событии не сохранено)?",
+    "Является ли coupon обязательным по контракту API /api/orders: должен ли сервер возвращать 400 при отсутствии coupon или применять скидку только при его наличии?",
+    "Есть ли в других модулях (например, src/search.ts) аналогичные non-null assertion на необязательных полях входа?"
+   ],
+   "action": "Исправить src/checkout.ts: заменить input.coupon!.trim() на безопасную обработку отсутствующего значения — например const coupon = (input.coupon ?? \"\").trim().toUpperCase() (либо явная валидация входа на 400 при обязательном coupon); добавить в tests/application.test.ts тест POST /api/orders без coupon с ожиданием 201 и total без скидки.",
+   "decision": "repair"
+  },
+  "evidence": [
+   {
+    "id": "event:386865cfa2ca4289a6e6c95d631b6fa5",
+    "kind": "event",
+    "value": {
+     "exception": {
+      "values": [
+       {
+        "type": "TypeError",
+        "value": "Cannot read properties of undefined (reading 'trim')",
+        "stacktrace": {
+         "frames": [
+          {
+           "filename": "node:internal/process/task_queues",
+           "module": "task_queues",
+           "function": "process.processTicksAndRejections",
+           "lineno": 104,
+           "colno": 5,
+           "in_app": false
+          },
+          {
+           "filename": "/app/src/server.ts",
+           "module": "server.ts",
+           "function": "?",
+           "lineno": 89,
+           "colno": 29,
+           "in_app": true,
+           "pre_context": [
+            "                { productId: 4, quantity: 1 },",
+            "              ]",
+            "            : [{ productId: 1, quantity: 1 }];",
+            "        json(response, 200, calculateCart(items));",
+            "      } else if (request.method === \"POST\" && url.pathname === \"/api/orders\") {"
+           ],
+           "context_line": "        json(response, 201, checkout((await body(request)) as Checkout));",
+           "post_context": [
+            "      } else if (request.method === \"GET\" && url.pathname === \"/api/orders/count\") {",
+            "        json(response, 200, { count: orderCount() });",
+            "      } else {",
+            "        json(response, 404, { error: \"Not found\" });",
+            "      }"
+           ]
+          },
+          {
+           "filename": "/app/src/checkout.ts",
+           "module": "checkout.ts",
+           "function": "checkout",
+           "lineno": 8,
+           "colno": 32,
+           "in_app": true,
+           "pre_context": [
+            "",
+            "export type Checkout = { items: CartItem[]; coupon?: string };",
+            "",
+            "export function checkout(input: Checkout) {",
+            "  const cart = calculateCart(input.items);"
+           ],
+           "context_line": "  const coupon = input.coupon!.trim().toUpperCase();",
+           "post_context": [
+            "  const total = coupon === \"WELCOME\" ? Math.round(cart.total * 0.9) : cart.total;",
+            "  return createOrder(total);",
+            "}"
+           ]
+          }
+         ]
+        },
+        "mechanism": {
+         "type": "generic",
+         "handled": true
+        }
+       }
+      ]
+     },
+     "event_id": "386865cfa2ca4289a6e6c95d631b6fa5",
+     "level": "error",
+     "platform": "node",
+     "contexts": {
+      "trace": {
+       "trace_id": "4f119aa58b45424085af43202892e940",
+       "span_id": "ae64d3ec7303c469"
+      },
+      "runtime": {
+       "name": "node",
+       "version": "v26.15.1"
+      },
+      "app": {
+       "app_start_time": "2026-12-24T20:50:54.617Z",
+       "app_memory": 127029248,
+       "free_memory": 1695404032
+      },
+      "os": {
+       "kernel_version": "6.8.0-117-generic",
+       "name": "Alpine Linux",
+       "version": "3.25.1\n"
+      },
+      "device": {
+       "boot_time": "2026-12-24T20:44:10.633Z",
+       "arch": "arm64",
+       "memory_size": 2053644288,
+       "free_memory": 1695404032,
+       "processor_count": 2,
+       "cpu_description": "unknown",
+       "processor_frequency": 0
+      },
+      "culture": {
+       "locale": "en-US",
+       "timezone": "UTC"
+      },
+      "cloud_resource": {}
+     },
+     "server_name": "7c4edeef7071",
+     "timestamp": 1798145457.328,
+     "environment": "lab",
+     "release": "ab737aa6cbdadb8c180965a906afe8339d780a74",
+     "sdk": {
+      "integrations": [
+       "EventFilters",
+       "FunctionToString",
+       "LinkedErrors",
+       "RequestData",
+       "NodeSystemError",
+       "ConversationId",
+       "Console",
+       "Http",
+       "NodeFetch",
+       "OnUncaughtException",
+       "OnUnhandledRejection",
+       "ContextLines",
+       "LocalVariablesAsync",
+       "AwsLambdaWeb",
+       "Context",
+       "ChildProcess",
+       "WorkerThreads",
+       "ProcessSession",
+       "Modules",
+       "Express",
+       "Fastify",
+       "Hapi",
+       "Hono",
+       "Koa",
+       "Nitro",
+       "SpanStreaming"
+      ],
+      "name": "sentry.javascript.node",
+      "version": "11.11.0",
+      "packages": [
+       {
+        "name": "npm:@sentry/node",
+        "version": "11.11.0"
+       }
+      ]
+     },
+     "tags": {
+      "run_id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+      "request_id": "e58aee02-fa85-4f28-aa6f-02e7b400c717",
+      "route": "/api/orders"
+     },
+     "transaction": "POST /api/orders",
+     "breadcrumbs": [
+      {
+       "timestamp": 1798145455.014,
+       "category": "console",
+       "data": {
+        "arguments": [
+         "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+        ],
+        "logger": "console"
+       },
+       "level": "log",
+       "message": "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+      },
+      {
+       "timestamp": 1798145457.327,
+       "category": "http",
+       "message": "POST /api/orders",
+       "level": "info"
+      }
+     ],
+     "request": {
+      "headers": {
+       "host": "127.0.0.1:8080",
+       "connection": "keep-alive",
+       "content-type": "application/json",
+       "x-run-id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+       "accept": "*/*",
+       "accept-language": "*",
+       "sec-fetch-mode": "cors",
+       "user-agent": "node",
+       "accept-encoding": "gzip, deflate",
+       "content-length": "40"
+      },
+      "method": "POST",
+      "url": "http://127.0.0.1:8080/api/orders",
+      "cookies": {}
+     },
+     "user": {
+      "ip_address": "127.0.0.1"
+     },
+     "modules": {
+      "@sentry/node": "11.11.0",
+      "@types/node": "26.6.6",
+      "knip": "6.44.1",
+      "oxfmt": "0.76.0",
+      "oxlint": "1.91.0",
+      "stylelint": "17.16.0",
+      "stylelint-config-standard": "40.0.0",
+      "typescript": "7.0.2",
+      "vitest": "5.1.0"
+     }
+    }
+   },
+   {
+    "id": "source:src/server.ts:1-80:294a6b3afd5b",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 1,
+     "lines": [
+      "import { Sentry, writeRequest } from \"./telemetry.ts\";",
+      "import { createServer, type IncomingMessage, type ServerResponse } from \"node:http\";",
+      "import { readFile } from \"node:fs/promises\";",
+      "import { fileURLToPath } from \"node:url\";",
+      "import { randomUUID } from \"node:crypto\";",
+      "import { products, closeStore, orderCount } from \"./store.ts\";",
+      "import { searchProducts } from \"./search.ts\";",
+      "import { calculateCart } from \"./cart.ts\";",
+      "import { checkout, type Checkout } from \"./checkout.ts\";",
+      "import { release, runId } from \"./config.ts\";",
+      "",
+      "function json(response: ServerResponse, status: number, body: unknown) {",
+      "  response.writeHead(status, { \"content-type\": \"application/json; charset=utf-8\" });",
+      "  response.end(JSON.stringify(body));",
+      "}",
+      "",
+      "async function body(request: IncomingMessage): Promise<unknown> {",
+      "  const parts: Buffer[] = [];",
+      "  let size = 0;",
+      "  for await (const part of request) {",
+      "    const buffer = Buffer.from(part);",
+      "    size += buffer.length;",
+      "    if (size > 65536) throw new Error(\"Request body exceeds limit\");",
+      "    parts.push(buffer);",
+      "  }",
+      "  return JSON.parse(Buffer.concat(parts).toString(\"utf8\"));",
+      "}",
+      "",
+      "const assets: Record<string, [string, string]> = {",
+      "  \"/\": [\"index.html\", \"text/html; charset=utf-8\"],",
+      "  \"/app.js\": [\"app.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/api.js\": [\"api.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/style.css\": [\"style.css\", \"text/css; charset=utf-8\"],",
+      "};",
+      "",
+      "const server = createServer((request, response) => {",
+      "  void Sentry.withIsolationScope(async (scope) => {",
+      "    const url = new URL(request.url || \"/\", \"http://localhost\");",
+      "    const requestId = randomUUID();",
+      "    const attempt = String(request.headers[\"x-run-id\"] || runId).slice(0, 128);",
+      "    const started = performance.now();",
+      "    scope.setTags({ run_id: attempt, request_id: requestId, route: url.pathname });",
+      "    scope.addBreadcrumb({",
+      "      category: \"http\",",
+      "      message: `${request.method} ${url.pathname}`,",
+      "      level: \"info\",",
+      "    });",
+      "    response.setHeader(\"x-request-id\", requestId);",
+      "    response.setHeader(\"x-release\", release);",
+      "    response.on(\"finish\", () => {",
+      "      if (url.pathname === \"/health\") return;",
+      "      writeRequest({",
+      "        timestamp: new Date().toISOString(),",
+      "        requestId,",
+      "        runId: attempt,",
+      "        release,",
+      "        method: request.method,",
+      "        path: url.pathname,",
+      "        status: response.statusCode,",
+      "        durationMs: Math.round(performance.now() - started),",
+      "      });",
+      "    });",
+      "    try {",
+      "      if (process.env.ENABLE_TEST_ERROR === \"1\" && url.pathname === \"/__test__/error\") {",
+      "        throw new Error(\"Telemetry probe\");",
+      "      } else if (request.method === \"GET\" && assets[url.pathname]) {",
+      "        const [file, contentType] = assets[url.pathname];",
+      "        const content = await readFile(",
+      "          fileURLToPath(new URL(`../public/${file}`, import.meta.url)),",
+      "        );",
+      "        response.writeHead(200, { \"content-type\": contentType });",
+      "        response.end(content);",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/health\") {",
+      "        json(response, 200, { status: \"ok\", release, runId });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/products\") {",
+      "        json(response, 200, { products: products() });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/search\") {",
+      "        json(response, 200, { products: searchProducts(url.searchParams) });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+      "        const items ="
+     ]
+    }
+   },
+   {
+    "id": "source:src/checkout.ts:1-80:fc95c7d4f7e7",
+    "kind": "source",
+    "value": {
+     "path": "src/checkout.ts",
+     "from": 1,
+     "lines": [
+      "import { calculateCart } from \"./cart.ts\";",
+      "import { createOrder, type CartItem } from \"./store.ts\";",
+      "",
+      "export type Checkout = { items: CartItem[]; coupon?: string };",
+      "",
+      "export function checkout(input: Checkout) {",
+      "  const cart = calculateCart(input.items);",
+      "  const coupon = input.coupon!.trim().toUpperCase();",
+      "  const total = coupon === \"WELCOME\" ? Math.round(cart.total * 0.9) : cart.total;",
+      "  return createOrder(total);",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/server.ts:78-140:9984caab8cb2",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 78,
+     "lines": [
+      "        json(response, 200, { products: searchProducts(url.searchParams) });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+      "        const items =",
+      "          url.searchParams.get(\"saved\") === \"1\"",
+      "            ? [",
+      "                { productId: 1, quantity: 1 },",
+      "                { productId: 4, quantity: 1 },",
+      "              ]",
+      "            : [{ productId: 1, quantity: 1 }];",
+      "        json(response, 200, calculateCart(items));",
+      "      } else if (request.method === \"POST\" && url.pathname === \"/api/orders\") {",
+      "        json(response, 201, checkout((await body(request)) as Checkout));",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/orders/count\") {",
+      "        json(response, 200, { count: orderCount() });",
+      "      } else {",
+      "        json(response, 404, { error: \"Not found\" });",
+      "      }",
+      "    } catch (error) {",
+      "      const eventId = Sentry.captureException(error);",
+      "      await Sentry.flush(2000);",
+      "      json(response, 500, { error: \"Операция не выполнена\", eventId, requestId });",
+      "    }",
+      "  }).catch((error: unknown) => {",
+      "    console.error(error);",
+      "    if (!response.headersSent) json(response, 503, { error: \"Telemetry unavailable\" });",
+      "    else response.end();",
+      "  });",
+      "});",
+      "",
+      "server.listen(Number(process.env.PORT || 8080), process.env.HOST || \"127.0.0.1\", () => {",
+      "  console.log(JSON.stringify({ listening: server.address(), release, runId }));",
+      "});",
+      "",
+      "function stop() {",
+      "  server.close(() => {",
+      "    void Sentry.close(2000).finally(() => {",
+      "      closeStore();",
+      "    });",
+      "  });",
+      "}",
+      "process.once(\"SIGTERM\", stop);",
+      "process.once(\"SIGINT\", stop);",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/cart.ts:1-80:32ff8e81ba08",
+    "kind": "source",
+    "value": {
+     "path": "src/cart.ts",
+     "from": 1,
+     "lines": [
+      "import { findProduct, type CartItem } from \"./store.ts\";",
+      "",
+      "export function calculateCart(items: CartItem[]) {",
+      "  const lines = items.map((item) => {",
+      "    const product = findProduct(item.productId)!;",
+      "    return {",
+      "      productId: item.productId,",
+      "      name: product.name,",
+      "      quantity: item.quantity,",
+      "      subtotal: product.price * item.quantity,",
+      "    };",
+      "  });",
+      "  return { lines, total: lines.reduce((sum, line) => sum + line.subtotal, 0) };",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/store.ts:1-80:ac278a800053",
+    "kind": "source",
+    "value": {
+     "path": "src/store.ts",
+     "from": 1,
+     "lines": [
+      "import { DatabaseSync } from \"node:sqlite\";",
+      "import { mkdirSync } from \"node:fs\";",
+      "import { join } from \"node:path\";",
+      "import { dataDir } from \"./config.ts\";",
+      "",
+      "export type Product = { id: number; name: string; price: number; active: number };",
+      "export type CartItem = { productId: number; quantity: number };",
+      "",
+      "mkdirSync(dataDir, { recursive: true });",
+      "const db = new DatabaseSync(join(dataDir, \"shop.sqlite\"));",
+      "db.exec(`",
+      "  CREATE TABLE IF NOT EXISTS products (",
+      "    id INTEGER PRIMARY KEY, name TEXT NOT NULL, price INTEGER NOT NULL, active INTEGER NOT NULL",
+      "  );",
+      "  CREATE TABLE IF NOT EXISTS orders (",
+      "    id INTEGER PRIMARY KEY AUTOINCREMENT, total INTEGER NOT NULL, created_at TEXT NOT NULL",
+      "  );",
+      "  INSERT OR IGNORE INTO products VALUES",
+      "    (1, 'Книга об архитектуре', 240000, 1),",
+      "    (2, 'Блокнот инженера', 65000, 1),",
+      "    (3, 'Кружка разработчика', 90000, 1),",
+      "    (4, 'Старая редакция книги', 120000, 0);",
+      "`);",
+      "",
+      "export function products(): Product[] {",
+      "  return db.prepare(\"SELECT * FROM products WHERE active = 1 ORDER BY id\").all() as Product[];",
+      "}",
+      "",
+      "export function findProduct(id: number): Product | undefined {",
+      "  return products().find((product) => product.id === id);",
+      "}",
+      "",
+      "export function createOrder(total: number) {",
+      "  const createdAt = new Date().toISOString();",
+      "  const result = db",
+      "    .prepare(\"INSERT INTO orders (total, created_at) VALUES (?, ?)\")",
+      "    .run(total, createdAt);",
+      "  return { id: Number(result.lastInsertRowid), total, createdAt };",
+      "}",
+      "",
+      "export function orderCount() {",
+      "  const row = db.prepare(\"SELECT COUNT(*) AS count FROM orders\").get();",
+      "  return Number(row?.count);",
+      "}",
+      "",
+      "export function closeStore() {",
+      "  db.close();",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:public/api.js:1-80:59329ab65ef6",
+    "kind": "source",
+    "value": {
+     "path": "public/api.js",
+     "from": 1,
+     "lines": [
+      "export function searchUrl(term) {",
+      "  return `/api/search?query=${encodeURIComponent(term)}`;",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:public/app.js:1-80:c8b219394984",
+    "kind": "source",
+    "value": {
+     "path": "public/app.js",
+     "from": 1,
+     "lines": [
+      "import { searchUrl } from \"./api.js\";",
+      "",
+      "const products = document.querySelector(\"#products\");",
+      "const output = document.querySelector(\"#output\");",
+      "const status = document.querySelector(\"#status\");",
+      "",
+      "async function request(path, options) {",
+      "  const response = await fetch(path, options);",
+      "  const result = await response.json();",
+      "  status.textContent = response.ok ? \"Операция выполнена\" : \"Не удалось выполнить операцию\";",
+      "  status.dataset.kind = response.ok ? \"success\" : \"error\";",
+      "  output.textContent = JSON.stringify(result, null, 2);",
+      "  return result;",
+      "}",
+      "",
+      "document.querySelector(\"#search\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  void request(searchUrl(new FormData(event.target).get(\"term\")));",
+      "});",
+      "document.querySelector(\"#cart\").addEventListener(\"click\", () => void request(\"/api/cart\"));",
+      "document",
+      "  .querySelector(\"#saved-cart\")",
+      "  .addEventListener(\"click\", () => void request(\"/api/cart?saved=1\"));",
+      "document.querySelector(\"#checkout\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  const coupon = new FormData(event.target).get(\"coupon\");",
+      "  const body = { items: [{ productId: 1, quantity: 1 }], ...(coupon ? { coupon } : {}) };",
+      "  void request(\"/api/orders\", {",
+      "    method: \"POST\",",
+      "    headers: { \"content-type\": \"application/json\" },",
+      "    body: JSON.stringify(body),",
+      "  });",
+      "});",
+      "",
+      "const catalog = await request(\"/api/products\");",
+      "for (const product of catalog.products) {",
+      "  const card = document.createElement(\"article\");",
+      "  const title = document.createElement(\"h3\");",
+      "  title.textContent = product.name;",
+      "  const price = document.createElement(\"p\");",
+      "  price.textContent = `${(product.price / 100).toLocaleString(\"ru-RU\")} ₽`;",
+      "  card.append(title, price);",
+      "  products.append(card);",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:tests/application.test.ts:1-80:d60b278dacc1",
+    "kind": "source",
+    "value": {
+     "path": "tests/application.test.ts",
+     "from": 1,
+     "lines": [
+      "import { afterAll, beforeAll, describe, expect, test } from \"vitest\";",
+      "import { spawn, type ChildProcess } from \"node:child_process\";",
+      "import { mkdtemp, readFile, rm } from \"node:fs/promises\";",
+      "import { tmpdir } from \"node:os\";",
+      "import { join } from \"node:path\";",
+      "import { once } from \"node:events\";",
+      "",
+      "let child: ChildProcess;",
+      "let dir: string;",
+      "let base: string;",
+      "let logs = \"\";",
+      "",
+      "beforeAll(async () => {",
+      "  dir = await mkdtemp(join(tmpdir(), \"incident-lab-test-\"));",
+      "  child = spawn(process.execPath, [\"src/server.ts\"], {",
+      "    env: {",
+      "      ...process.env,",
+      "      DATA_DIR: dir,",
+      "      PORT: \"0\",",
+      "      HOST: \"127.0.0.1\",",
+      "      RELEASE: \"test-sha\",",
+      "      RUN_ID: \"test-run\",",
+      "      ENABLE_TEST_ERROR: \"1\",",
+      "    },",
+      "    stdio: [\"ignore\", \"pipe\", \"pipe\"],",
+      "  });",
+      "  child.stderr?.on(\"data\", (chunk) => {",
+      "    logs += chunk.toString();",
+      "  });",
+      "  const startup = new Promise<void>((resolve, reject) => {",
+      "    const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${logs}`)), 10000);",
+      "    child.once(\"exit\", (code) => {",
+      "      clearTimeout(timer);",
+      "      reject(new Error(`Server exited ${code}: ${logs}`));",
+      "    });",
+      "    child.stdout?.on(\"data\", (chunk) => {",
+      "      for (const line of chunk.toString().trim().split(\"\\n\")) {",
+      "        const message = JSON.parse(line);",
+      "        if (message.listening) {",
+      "          base = `http://127.0.0.1:${message.listening.port}`;",
+      "          clearTimeout(timer);",
+      "          resolve();",
+      "        }",
+      "      }",
+      "    });",
+      "  });",
+      "  await startup;",
+      "});",
+      "",
+      "afterAll(async () => {",
+      "  if (child && child.exitCode === null) {",
+      "    const stopped = once(child, \"exit\");",
+      "    child.kill(\"SIGTERM\");",
+      "    await stopped;",
+      "  }",
+      "  if (dir) await rm(dir, { recursive: true, force: true });",
+      "});",
+      "",
+      "describe(\"running application\", () => {",
+      "  test(\"serves the interface and identifies the running release\", async () => {",
+      "    const page = await fetch(`${base}/`);",
+      "    expect(await page.text()).toContain(\"Магазин инженера\");",
+      "    const response = await fetch(`${base}/health`);",
+      "    expect(await response.json()).toEqual({ status: \"ok\", release: \"test-sha\", runId: \"test-run\" });",
+      "    expect(response.headers.get(\"x-release\")).toBe(\"test-sha\");",
+      "  });",
+      "",
+      "  test(\"returns active catalog products and a current cart\", async () => {",
+      "    const catalog = await fetch(`${base}/api/products`).then((r) => r.json());",
+      "    expect(catalog.products).toHaveLength(3);",
+      "    const response = await fetch(`${base}/api/cart`);",
+      "    expect(response.status).toBe(200);",
+      "    expect(await response.json()).toMatchObject({ total: 240000 });",
+      "  });",
+      "",
+      "  test(\"records actual SDK exceptions and successful traffic independently\", async () => {",
+      "    const response = await fetch(`${base}/__test__/error`, {",
+      "      headers: { \"x-run-id\": \"capture-test\" },",
+      "    });",
+      "    expect(response.status).toBe(500);"
+     ]
+    }
+   },
+   {
+    "id": "source:tests/application.test.ts:81-140:032c370c9b87",
+    "kind": "source",
+    "value": {
+     "path": "tests/application.test.ts",
+     "from": 81,
+     "lines": [
+      "    const result = await response.json();",
+      "    const events = (await readFile(join(dir, \"events.jsonl\"), \"utf8\"))",
+      "      .trim()",
+      "      .split(\"\\n\")",
+      "      .map((line) => JSON.parse(line));",
+      "    const event = events.find((item) => item.event_id === result.eventId);",
+      "    expect(event).toMatchObject({",
+      "      release: \"test-sha\",",
+      "      tags: { run_id: \"capture-test\", route: \"/__test__/error\" },",
+      "    });",
+      "    expect(event.exception.values.at(-1).stacktrace.frames.length).toBeGreaterThan(0);",
+      "    expect(event.breadcrumbs.length).toBeGreaterThan(0);",
+      "    const requests = await readFile(join(dir, \"requests.jsonl\"), \"utf8\");",
+      "    expect(requests).toContain('\"status\":200');",
+      "    await expect",
+      "      .poll(",
+      "        async () =>",
+      "          (await readFile(join(dir, \"requests.jsonl\"), \"utf8\"))",
+      "            .trim()",
+      "            .split(\"\\n\")",
+      "            .map((line) => JSON.parse(line))",
+      "            .find((record) => record.requestId === result.requestId),",
+      "        { timeout: 2000 },",
+      "      )",
+      "      .toMatchObject({ status: 500, path: \"/__test__/error\", runId: \"capture-test\" });",
+      "  });",
+      "",
+      "  test(\"searches available catalog products using the server contract\", async () => {",
+      "    const response = await fetch(`${base}/api/search?q=${encodeURIComponent(\"книга\")}`);",
+      "    expect(response.status).toBe(200);",
+      "    expect(await response.json()).toMatchObject({",
+      "      products: [{ id: 1, name: \"Книга об архитектуре\" }],",
+      "    });",
+      "  });",
+      "",
+      "  test(\"persists an order with a supported coupon and calculates money in kopecks\", async () => {",
+      "    const response = await fetch(`${base}/api/orders`, {",
+      "      method: \"POST\",",
+      "      headers: { \"content-type\": \"application/json\" },",
+      "      body: JSON.stringify({ items: [{ productId: 1, quantity: 1 }], coupon: \"WELCOME\" }),",
+      "    });",
+      "    expect(response.status).toBe(201);",
+      "    expect(await response.json()).toMatchObject({ id: 1, total: 216000 });",
+      "    const count = await fetch(`${base}/api/orders/count`).then((result) => result.json());",
+      "    expect(count.count).toBe(1);",
+      "  });",
+      "",
+      "  test(\"does not leak a previous request scope into the next exception\", async () => {",
+      "    const response = await fetch(`${base}/__test__/error`, {",
+      "      headers: { \"x-run-id\": \"second-run\" },",
+      "    });",
+      "    const { eventId } = await response.json();",
+      "    const events = (await readFile(join(dir, \"events.jsonl\"), \"utf8\"))",
+      "      .trim()",
+      "      .split(\"\\n\")",
+      "      .map((line) => JSON.parse(line));",
+      "    expect(events.find((item) => item.event_id === eventId)?.tags.run_id).toBe(\"second-run\");",
+      "  });",
+      "",
+      "  test(\"returns 404 for unknown files without exposing source code\", async () => {"
+     ]
+    }
+   }
+  ]
+ }
+}

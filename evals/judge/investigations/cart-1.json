@@ -1,0 +1,751 @@
+{
+ "caseId": "cart",
+ "repeat": 1,
+ "agentVersion": "2a3bebe796e5b4ab080d222eba2d14e88fbce972",
+ "investigation": {
+  "report": {
+   "incidentKey": "b0a992818fe4d8704ad34e76",
+   "title": "GET /api/cart?saved=1: TypeError в calculateCart — неактивный товар productId=4 отсутствует в products(), findProduct вернул undefined",
+   "facts": [
+    {
+     "claim": "Событие 43568c751d0c48ae9f202be3e2072d5c: TypeError «Cannot read properties of undefined (reading 'name')», in_app-кадр /app/src/cart.ts строка 8, функция calculateCart, вызов внутри Array.map; ниже по стеку calculateCart вызван из /app/src/server.ts строка 87 необработанно только через Sentry.withIsolationScope.",
+     "refs": [
+      "event:43568c751d0c48ae9f202be3e2072d5c"
+     ]
+    },
+    {
+     "claim": "Запрос события: GET http://127.0.0.1:8080/api/cart?saved=1, transaction «GET /api/cart», tags route=/api/cart, query_string=saved=1; ошибка помечена handled=true, level=error, release=ab737aa6cbdadb8c180965a906afe8339d780a74.",
+     "refs": [
+      "event:43568c751d0c48ae9f202be3e2072d5c"
+     ]
+    },
+    {
+     "claim": "В обработчике GET /api/cart при url.searchParams.get(\"saved\") === \"1\" формируется жёстко заданный список items из двух позиций: { productId: 1, quantity: 1 } и { productId: 4, quantity: 1 }; далее вызывается calculateCart(items) и json(response, 200, ...).",
+     "refs": [
+      "source:src/server.ts:78-130:759c98c61931"
+     ]
+    },
+    {
+     "claim": "calculateCart делает const product = findProduct(item.productId)! — утверждение о не-null (assertion !) — и затем безусловно читает product.name и product.price.",
+     "refs": [
+      "source:src/cart.ts:1-80:32ff8e81ba08"
+     ]
+    },
+    {
+     "claim": "findProduct(id) ищет id в products(), а products() выполняет SELECT * FROM products WHERE active = 1 ORDER BY id, то есть возвращает только активные товары; в сиде товар (4, 'Старая редакция книги', 120000, 0) имеет active = 0 и в выборку не попадает.",
+     "refs": [
+      "source:src/store.ts:1-80:ac278a800053"
+     ]
+    },
+    {
+     "claim": "Клиентская кнопка #saved-cart в public/app.js отправляет запрос именно на «/api/cart?saved=1», то есть пользовательский путь воспроизводит эту ветку обработчика.",
+     "refs": [
+      "source:public/app.js:1-80:c8b219394984"
+     ]
+    },
+    {
+     "claim": "Исключение перехватывается в catch: Sentry.captureException(error), Sentry.flush(2000) и ответ 500 { error: \"Операция не выполнена\" }; в событии это соответствует handled=true.",
+     "refs": [
+      "source:src/server.ts:78-130:759c98c61931",
+      "event:43568c751d0c48ae9f202be3e2072d5c"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "claim": "Причина падения: в сохранённой корзине (/api/cart?saved=1) присутствует неактивный товар productId=4; findProduct(4) возвращает undefined, assertion `!` это скрывает, и обращение product.name в cart.ts:8 бросает TypeError.",
+     "refs": [
+      "source:src/server.ts:78-130:759c98c61931",
+      "source:src/store.ts:1-80:ac278a800053",
+      "source:src/cart.ts:1-80:32ff8e81ba08",
+      "event:43568c751d0c48ae9f202be3e2072d5c"
+     ],
+     "check": "Временным патчем убрать productId 4 из ветки saved=1 (или заменить `!` на явную проверку с возвратом 400/пропуском строки) и повторить GET /api/cart?saved=1 — ожидается 200 без события; дополнительно запросом к БД проверить SELECT id, active FROM products WHERE active = 0."
+    },
+    {
+     "claim": "Тот же класс дефекта есть в checkout.ts: строка 8 читает input.coupon!.trim() — при POST /api/orders без поля coupon (клиент добавляет coupon только если он непустой) ожидается TypeError «Cannot read properties of undefined (reading 'trim')».",
+     "refs": [
+      "source:src/checkout.ts:1-80:fc95c7d4f7e7",
+      "source:public/app.js:1-80:c8b219394984"
+     ],
+     "check": "Отправить POST /api/orders с телом {\"items\":[{\"productId\":1,\"quantity\":1}]} без coupon и проверить появление события об ошибке."
+    },
+    {
+     "claim": "calculateCart не валидирует входные items, поэтому любой неизвестный или неактивный productId из внешнего источника (не только захардкоженный список) будет приводить к такому же падению.",
+     "refs": [
+      "source:src/cart.ts:1-80:32ff8e81ba08",
+      "source:src/store.ts:1-80:ac278a800053"
+     ],
+     "check": "Проверить код на наличие других источников items (кроме server.ts) и покрыть calculateCart тестом на productId, отсутствующий в products()."
+    }
+   ],
+   "questions": [
+    "Каким должен быть контракт calculateCart при неизвестном или неактивном productId: ошибка 400 «товар недоступен» или молчаливый пропуск позиции?",
+    "Должна ли «сохранённая корзина» (/api/cart?saved=1) содержать только активные товары, и где хранится её реальный источник (сейчас это захардкоженный массив в server.ts)?",
+    "Есть ли в БД другие товары с active = 0, кроме id=4, и могут ли они попадать в корзину из пользовательских данных?",
+    "Ожидается ли, что отсутствие coupon в POST /api/orders — валидный сценарий (тогда checkout.ts:8 требует отдельного исправления)?"
+   ],
+   "action": "Заменить productId 4 в ветке /api/cart?saved=1 (или фильтровать неактивные товары на входе) и убрать non-null assertion в calculateCart в пользу явной проверки существования продукта с ответом 400/пропуском позиции; после правки повторить GET /api/cart?saved=1 и убедиться в ответе 200 без нового события.",
+   "decision": "repair"
+  },
+  "evidence": [
+   {
+    "id": "event:43568c751d0c48ae9f202be3e2072d5c",
+    "kind": "event",
+    "value": {
+     "exception": {
+      "values": [
+       {
+        "type": "TypeError",
+        "value": "Cannot read properties of undefined (reading 'name')",
+        "stacktrace": {
+         "frames": [
+          {
+           "filename": "node:events",
+           "module": "node:events",
+           "function": "Server.emit",
+           "lineno": 514,
+           "colno": 20,
+           "in_app": false
+          },
+          {
+           "filename": "/app/src/server.ts",
+           "module": "server.ts",
+           "function": "Server.?",
+           "lineno": 37,
+           "colno": 15,
+           "in_app": true,
+           "pre_context": [
+            "  \"/api.js\": [\"api.js\", \"text/javascript; charset=utf-8\"],",
+            "  \"/style.css\": [\"style.css\", \"text/css; charset=utf-8\"],",
+            "};",
+            "",
+            "const server = createServer((request, response) => {"
+           ],
+           "context_line": "  void Sentry.withIsolationScope(async (scope) => {",
+           "post_context": [
+            "    const url = new URL(request.url || \"/\", \"http://localhost\");",
+            "    const requestId = randomUUID();",
+            "    const attempt = String(request.headers[\"x-run-id\"] || runId).slice(0, 128);",
+            "    const started = performance.now();",
+            "    scope.setTags({ run_id: attempt, request_id: requestId, route: url.pathname });"
+           ]
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+core@11.11.0/node_modules/@sentry/core/build/esm/currentScopes.js",
+           "module": "@sentry.core.build.esm:currentScopes",
+           "function": "Module.withIsolationScope",
+           "lineno": 50,
+           "colno": 14,
+           "in_app": false,
+           "pre_context": [
+            "    if (!isolationScope) {",
+            "      return acs.withIsolationScope(callback);",
+            "    }",
+            "    return acs.withSetIsolationScope(isolationScope, callback);",
+            "  }"
+           ],
+           "context_line": "  return acs.withIsolationScope(rest[0]);",
+           "post_context": [
+            "}",
+            "function getClient() {",
+            "  return getCurrentScope().getClient();",
+            "}",
+            "function getTraceContextFromScope(scope) {"
+           ]
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+server-utils@11.11.0/node_modules/@sentry/server-utils/build/esm/async-context.js",
+           "module": "@sentry.server-utils.build.esm:async-context",
+           "function": "Object.withIsolationScope",
+           "lineno": 39,
+           "colno": 25,
+           "in_app": false,
+           "pre_context": [
+            "      scope.setPropagationContext({",
+            "        traceId: generateTraceId(),",
+            "        sampleRand: _INTERNAL_safeMathRandom()",
+            "      });",
+            "    }"
+           ],
+           "context_line": "    return asyncStorage.run({ scope, isolationScope }, () => {",
+           "post_context": [
+            "      return callback(isolationScope);",
+            "    });",
+            "  }",
+            "  function withSetIsolationScope(isolationScope, callback) {",
+            "    const scope = getScopes().scope.clone();"
+           ]
+          },
+          {
+           "filename": "node:internal/async_local_storage/async_context_frame",
+           "module": "async_context_frame",
+           "function": "AsyncLocalStorage.run",
+           "lineno": 66,
+           "colno": 14,
+           "in_app": false
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+server-utils@11.11.0/node_modules/@sentry/server-utils/build/esm/async-context.js",
+           "module": "@sentry.server-utils.build.esm:async-context",
+           "function": "?",
+           "lineno": 40,
+           "colno": 14,
+           "in_app": false,
+           "pre_context": [
+            "        traceId: generateTraceId(),",
+            "        sampleRand: _INTERNAL_safeMathRandom()",
+            "      });",
+            "    }",
+            "    return asyncStorage.run({ scope, isolationScope }, () => {"
+           ],
+           "context_line": "      return callback(isolationScope);",
+           "post_context": [
+            "    });",
+            "  }",
+            "  function withSetIsolationScope(isolationScope, callback) {",
+            "    const scope = getScopes().scope.clone();",
+            "    return asyncStorage.run({ scope, isolationScope }, () => {"
+           ]
+          },
+          {
+           "filename": "/app/src/server.ts",
+           "module": "server.ts",
+           "function": "?",
+           "lineno": 87,
+           "colno": 29,
+           "in_app": true,
+           "pre_context": [
+            "            ? [",
+            "                { productId: 1, quantity: 1 },",
+            "                { productId: 4, quantity: 1 },",
+            "              ]",
+            "            : [{ productId: 1, quantity: 1 }];"
+           ],
+           "context_line": "        json(response, 200, calculateCart(items));",
+           "post_context": [
+            "      } else if (request.method === \"POST\" && url.pathname === \"/api/orders\") {",
+            "        json(response, 201, checkout((await body(request)) as Checkout));",
+            "      } else if (request.method === \"GET\" && url.pathname === \"/api/orders/count\") {",
+            "        json(response, 200, { count: orderCount() });",
+            "      } else {"
+           ]
+          },
+          {
+           "filename": "/app/src/cart.ts",
+           "module": "cart.ts",
+           "function": "calculateCart",
+           "lineno": 4,
+           "colno": 23,
+           "in_app": true,
+           "pre_context": [
+            "import { findProduct, type CartItem } from \"./store.ts\";",
+            "",
+            "export function calculateCart(items: CartItem[]) {"
+           ],
+           "context_line": "  const lines = items.map((item) => {",
+           "post_context": [
+            "    const product = findProduct(item.productId)!;",
+            "    return {",
+            "      productId: item.productId,",
+            "      name: product.name,",
+            "      quantity: item.quantity,"
+           ]
+          },
+          {
+           "filename": "<anonymous>",
+           "module": "<anonymous>",
+           "function": "Array.map",
+           "in_app": false
+          },
+          {
+           "filename": "/app/src/cart.ts",
+           "module": "cart.ts",
+           "function": "?",
+           "lineno": 8,
+           "colno": 21,
+           "in_app": true,
+           "pre_context": [
+            "export function calculateCart(items: CartItem[]) {",
+            "  const lines = items.map((item) => {",
+            "    const product = findProduct(item.productId)!;",
+            "    return {",
+            "      productId: item.productId,"
+           ],
+           "context_line": "      name: product.name,",
+           "post_context": [
+            "      quantity: item.quantity,",
+            "      subtotal: product.price * item.quantity,",
+            "    };",
+            "  });",
+            "  return { lines, total: lines.reduce((sum, line) => sum + line.subtotal, 0) };"
+           ]
+          }
+         ]
+        },
+        "mechanism": {
+         "type": "generic",
+         "handled": true
+        }
+       }
+      ]
+     },
+     "event_id": "43568c751d0c48ae9f202be3e2072d5c",
+     "level": "error",
+     "platform": "node",
+     "contexts": {
+      "trace": {
+       "trace_id": "71afe5296b6a4e1fb0a1bf2857ec2885",
+       "span_id": "b2c2b83428d90b27"
+      },
+      "runtime": {
+       "name": "node",
+       "version": "v26.15.1"
+      },
+      "app": {
+       "app_start_time": "2026-12-24T20:50:54.617Z",
+       "app_memory": 126767104,
+       "free_memory": 1697210368
+      },
+      "os": {
+       "kernel_version": "6.8.0-117-generic",
+       "name": "Alpine Linux",
+       "version": "3.25.1\n"
+      },
+      "device": {
+       "boot_time": "2026-12-24T20:44:10.633Z",
+       "arch": "arm64",
+       "memory_size": 2053644288,
+       "free_memory": 1697210368,
+       "processor_count": 2,
+       "cpu_description": "unknown",
+       "processor_frequency": 0
+      },
+      "culture": {
+       "locale": "en-US",
+       "timezone": "UTC"
+      },
+      "cloud_resource": {}
+     },
+     "server_name": "7c4edeef7071",
+     "timestamp": 1798145457.321,
+     "environment": "lab",
+     "release": "ab737aa6cbdadb8c180965a906afe8339d780a74",
+     "sdk": {
+      "integrations": [
+       "EventFilters",
+       "FunctionToString",
+       "LinkedErrors",
+       "RequestData",
+       "NodeSystemError",
+       "ConversationId",
+       "Console",
+       "Http",
+       "NodeFetch",
+       "OnUncaughtException",
+       "OnUnhandledRejection",
+       "ContextLines",
+       "LocalVariablesAsync",
+       "AwsLambdaWeb",
+       "Context",
+       "ChildProcess",
+       "WorkerThreads",
+       "ProcessSession",
+       "Modules",
+       "Express",
+       "Fastify",
+       "Hapi",
+       "Hono",
+       "Koa",
+       "Nitro",
+       "SpanStreaming"
+      ],
+      "name": "sentry.javascript.node",
+      "version": "11.11.0",
+      "packages": [
+       {
+        "name": "npm:@sentry/node",
+        "version": "11.11.0"
+       }
+      ]
+     },
+     "tags": {
+      "run_id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+      "request_id": "3e6a29d6-cab4-4811-9ff7-36cf1a0599ed",
+      "route": "/api/cart"
+     },
+     "transaction": "GET /api/cart",
+     "breadcrumbs": [
+      {
+       "timestamp": 1798145455.014,
+       "category": "console",
+       "data": {
+        "arguments": [
+         "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+        ],
+        "logger": "console"
+       },
+       "level": "log",
+       "message": "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+      },
+      {
+       "timestamp": 1798145457.32,
+       "category": "http",
+       "message": "GET /api/cart",
+       "level": "info"
+      }
+     ],
+     "request": {
+      "headers": {
+       "host": "127.0.0.1:8080",
+       "connection": "keep-alive",
+       "content-type": "application/json",
+       "x-run-id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+       "accept": "*/*",
+       "accept-language": "*",
+       "sec-fetch-mode": "cors",
+       "user-agent": "node",
+       "accept-encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/api/cart?saved=1",
+      "cookies": {},
+      "query_string": "saved=1"
+     },
+     "user": {
+      "ip_address": "127.0.0.1"
+     },
+     "modules": {
+      "@sentry/node": "11.11.0",
+      "@types/node": "26.6.6",
+      "knip": "6.44.1",
+      "oxfmt": "0.76.0",
+      "oxlint": "1.91.0",
+      "stylelint": "17.16.0",
+      "stylelint-config-standard": "40.0.0",
+      "typescript": "7.0.2",
+      "vitest": "5.1.0"
+     }
+    }
+   },
+   {
+    "id": "source:src/cart.ts:1-80:32ff8e81ba08",
+    "kind": "source",
+    "value": {
+     "path": "src/cart.ts",
+     "from": 1,
+     "lines": [
+      "import { findProduct, type CartItem } from \"./store.ts\";",
+      "",
+      "export function calculateCart(items: CartItem[]) {",
+      "  const lines = items.map((item) => {",
+      "    const product = findProduct(item.productId)!;",
+      "    return {",
+      "      productId: item.productId,",
+      "      name: product.name,",
+      "      quantity: item.quantity,",
+      "      subtotal: product.price * item.quantity,",
+      "    };",
+      "  });",
+      "  return { lines, total: lines.reduce((sum, line) => sum + line.subtotal, 0) };",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/store.ts:1-80:ac278a800053",
+    "kind": "source",
+    "value": {
+     "path": "src/store.ts",
+     "from": 1,
+     "lines": [
+      "import { DatabaseSync } from \"node:sqlite\";",
+      "import { mkdirSync } from \"node:fs\";",
+      "import { join } from \"node:path\";",
+      "import { dataDir } from \"./config.ts\";",
+      "",
+      "export type Product = { id: number; name: string; price: number; active: number };",
+      "export type CartItem = { productId: number; quantity: number };",
+      "",
+      "mkdirSync(dataDir, { recursive: true });",
+      "const db = new DatabaseSync(join(dataDir, \"shop.sqlite\"));",
+      "db.exec(`",
+      "  CREATE TABLE IF NOT EXISTS products (",
+      "    id INTEGER PRIMARY KEY, name TEXT NOT NULL, price INTEGER NOT NULL, active INTEGER NOT NULL",
+      "  );",
+      "  CREATE TABLE IF NOT EXISTS orders (",
+      "    id INTEGER PRIMARY KEY AUTOINCREMENT, total INTEGER NOT NULL, created_at TEXT NOT NULL",
+      "  );",
+      "  INSERT OR IGNORE INTO products VALUES",
+      "    (1, 'Книга об архитектуре', 240000, 1),",
+      "    (2, 'Блокнот инженера', 65000, 1),",
+      "    (3, 'Кружка разработчика', 90000, 1),",
+      "    (4, 'Старая редакция книги', 120000, 0);",
+      "`);",
+      "",
+      "export function products(): Product[] {",
+      "  return db.prepare(\"SELECT * FROM products WHERE active = 1 ORDER BY id\").all() as Product[];",
+      "}",
+      "",
+      "export function findProduct(id: number): Product | undefined {",
+      "  return products().find((product) => product.id === id);",
+      "}",
+      "",
+      "export function createOrder(total: number) {",
+      "  const createdAt = new Date().toISOString();",
+      "  const result = db",
+      "    .prepare(\"INSERT INTO orders (total, created_at) VALUES (?, ?)\")",
+      "    .run(total, createdAt);",
+      "  return { id: Number(result.lastInsertRowid), total, createdAt };",
+      "}",
+      "",
+      "export function orderCount() {",
+      "  const row = db.prepare(\"SELECT COUNT(*) AS count FROM orders\").get();",
+      "  return Number(row?.count);",
+      "}",
+      "",
+      "export function closeStore() {",
+      "  db.close();",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/server.ts:1-80:294a6b3afd5b",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 1,
+     "lines": [
+      "import { Sentry, writeRequest } from \"./telemetry.ts\";",
+      "import { createServer, type IncomingMessage, type ServerResponse } from \"node:http\";",
+      "import { readFile } from \"node:fs/promises\";",
+      "import { fileURLToPath } from \"node:url\";",
+      "import { randomUUID } from \"node:crypto\";",
+      "import { products, closeStore, orderCount } from \"./store.ts\";",
+      "import { searchProducts } from \"./search.ts\";",
+      "import { calculateCart } from \"./cart.ts\";",
+      "import { checkout, type Checkout } from \"./checkout.ts\";",
+      "import { release, runId } from \"./config.ts\";",
+      "",
+      "function json(response: ServerResponse, status: number, body: unknown) {",
+      "  response.writeHead(status, { \"content-type\": \"application/json; charset=utf-8\" });",
+      "  response.end(JSON.stringify(body));",
+      "}",
+      "",
+      "async function body(request: IncomingMessage): Promise<unknown> {",
+      "  const parts: Buffer[] = [];",
+      "  let size = 0;",
+      "  for await (const part of request) {",
+      "    const buffer = Buffer.from(part);",
+      "    size += buffer.length;",
+      "    if (size > 65536) throw new Error(\"Request body exceeds limit\");",
+      "    parts.push(buffer);",
+      "  }",
+      "  return JSON.parse(Buffer.concat(parts).toString(\"utf8\"));",
+      "}",
+      "",
+      "const assets: Record<string, [string, string]> = {",
+      "  \"/\": [\"index.html\", \"text/html; charset=utf-8\"],",
+      "  \"/app.js\": [\"app.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/api.js\": [\"api.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/style.css\": [\"style.css\", \"text/css; charset=utf-8\"],",
+      "};",
+      "",
+      "const server = createServer((request, response) => {",
+      "  void Sentry.withIsolationScope(async (scope) => {",
+      "    const url = new URL(request.url || \"/\", \"http://localhost\");",
+      "    const requestId = randomUUID();",
+      "    const attempt = String(request.headers[\"x-run-id\"] || runId).slice(0, 128);",
+      "    const started = performance.now();",
+      "    scope.setTags({ run_id: attempt, request_id: requestId, route: url.pathname });",
+      "    scope.addBreadcrumb({",
+      "      category: \"http\",",
+      "      message: `${request.method} ${url.pathname}`,",
+      "      level: \"info\",",
+      "    });",
+      "    response.setHeader(\"x-request-id\", requestId);",
+      "    response.setHeader(\"x-release\", release);",
+      "    response.on(\"finish\", () => {",
+      "      if (url.pathname === \"/health\") return;",
+      "      writeRequest({",
+      "        timestamp: new Date().toISOString(),",
+      "        requestId,",
+      "        runId: attempt,",
+      "        release,",
+      "        method: request.method,",
+      "        path: url.pathname,",
+      "        status: response.statusCode,",
+      "        durationMs: Math.round(performance.now() - started),",
+      "      });",
+      "    });",
+      "    try {",
+      "      if (process.env.ENABLE_TEST_ERROR === \"1\" && url.pathname === \"/__test__/error\") {",
+      "        throw new Error(\"Telemetry probe\");",
+      "      } else if (request.method === \"GET\" && assets[url.pathname]) {",
+      "        const [file, contentType] = assets[url.pathname];",
+      "        const content = await readFile(",
+      "          fileURLToPath(new URL(`../public/${file}`, import.meta.url)),",
+      "        );",
+      "        response.writeHead(200, { \"content-type\": contentType });",
+      "        response.end(content);",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/health\") {",
+      "        json(response, 200, { status: \"ok\", release, runId });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/products\") {",
+      "        json(response, 200, { products: products() });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/search\") {",
+      "        json(response, 200, { products: searchProducts(url.searchParams) });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+      "        const items ="
+     ]
+    }
+   },
+   {
+    "id": "source:src/server.ts:78-130:759c98c61931",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 78,
+     "lines": [
+      "        json(response, 200, { products: searchProducts(url.searchParams) });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+      "        const items =",
+      "          url.searchParams.get(\"saved\") === \"1\"",
+      "            ? [",
+      "                { productId: 1, quantity: 1 },",
+      "                { productId: 4, quantity: 1 },",
+      "              ]",
+      "            : [{ productId: 1, quantity: 1 }];",
+      "        json(response, 200, calculateCart(items));",
+      "      } else if (request.method === \"POST\" && url.pathname === \"/api/orders\") {",
+      "        json(response, 201, checkout((await body(request)) as Checkout));",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/orders/count\") {",
+      "        json(response, 200, { count: orderCount() });",
+      "      } else {",
+      "        json(response, 404, { error: \"Not found\" });",
+      "      }",
+      "    } catch (error) {",
+      "      const eventId = Sentry.captureException(error);",
+      "      await Sentry.flush(2000);",
+      "      json(response, 500, { error: \"Операция не выполнена\", eventId, requestId });",
+      "    }",
+      "  }).catch((error: unknown) => {",
+      "    console.error(error);",
+      "    if (!response.headersSent) json(response, 503, { error: \"Telemetry unavailable\" });",
+      "    else response.end();",
+      "  });",
+      "});",
+      "",
+      "server.listen(Number(process.env.PORT || 8080), process.env.HOST || \"127.0.0.1\", () => {",
+      "  console.log(JSON.stringify({ listening: server.address(), release, runId }));",
+      "});",
+      "",
+      "function stop() {",
+      "  server.close(() => {",
+      "    void Sentry.close(2000).finally(() => {",
+      "      closeStore();",
+      "    });",
+      "  });",
+      "}",
+      "process.once(\"SIGTERM\", stop);",
+      "process.once(\"SIGINT\", stop);",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:public/api.js:1-80:59329ab65ef6",
+    "kind": "source",
+    "value": {
+     "path": "public/api.js",
+     "from": 1,
+     "lines": [
+      "export function searchUrl(term) {",
+      "  return `/api/search?query=${encodeURIComponent(term)}`;",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:public/app.js:1-80:c8b219394984",
+    "kind": "source",
+    "value": {
+     "path": "public/app.js",
+     "from": 1,
+     "lines": [
+      "import { searchUrl } from \"./api.js\";",
+      "",
+      "const products = document.querySelector(\"#products\");",
+      "const output = document.querySelector(\"#output\");",
+      "const status = document.querySelector(\"#status\");",
+      "",
+      "async function request(path, options) {",
+      "  const response = await fetch(path, options);",
+      "  const result = await response.json();",
+      "  status.textContent = response.ok ? \"Операция выполнена\" : \"Не удалось выполнить операцию\";",
+      "  status.dataset.kind = response.ok ? \"success\" : \"error\";",
+      "  output.textContent = JSON.stringify(result, null, 2);",
+      "  return result;",
+      "}",
+      "",
+      "document.querySelector(\"#search\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  void request(searchUrl(new FormData(event.target).get(\"term\")));",
+      "});",
+      "document.querySelector(\"#cart\").addEventListener(\"click\", () => void request(\"/api/cart\"));",
+      "document",
+      "  .querySelector(\"#saved-cart\")",
+      "  .addEventListener(\"click\", () => void request(\"/api/cart?saved=1\"));",
+      "document.querySelector(\"#checkout\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  const coupon = new FormData(event.target).get(\"coupon\");",
+      "  const body = { items: [{ productId: 1, quantity: 1 }], ...(coupon ? { coupon } : {}) };",
+      "  void request(\"/api/orders\", {",
+      "    method: \"POST\",",
+      "    headers: { \"content-type\": \"application/json\" },",
+      "    body: JSON.stringify(body),",
+      "  });",
+      "});",
+      "",
+      "const catalog = await request(\"/api/products\");",
+      "for (const product of catalog.products) {",
+      "  const card = document.createElement(\"article\");",
+      "  const title = document.createElement(\"h3\");",
+      "  title.textContent = product.name;",
+      "  const price = document.createElement(\"p\");",
+      "  price.textContent = `${(product.price / 100).toLocaleString(\"ru-RU\")} ₽`;",
+      "  card.append(title, price);",
+      "  products.append(card);",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/checkout.ts:1-80:fc95c7d4f7e7",
+    "kind": "source",
+    "value": {
+     "path": "src/checkout.ts",
+     "from": 1,
+     "lines": [
+      "import { calculateCart } from \"./cart.ts\";",
+      "import { createOrder, type CartItem } from \"./store.ts\";",
+      "",
+      "export type Checkout = { items: CartItem[]; coupon?: string };",
+      "",
+      "export function checkout(input: Checkout) {",
+      "  const cart = calculateCart(input.items);",
+      "  const coupon = input.coupon!.trim().toUpperCase();",
+      "  const total = coupon === \"WELCOME\" ? Math.round(cart.total * 0.9) : cart.total;",
+      "  return createOrder(total);",
+      "}",
+      ""
+     ]
+    }
+   }
+  ]
+ }
+}

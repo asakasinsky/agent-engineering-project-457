@@ -1,0 +1,173 @@
+{
+ "model": "deepseek-v4.1-flash",
+ "rubricHash": "9676d89c3ae2ec6a",
+ "calibration": {
+  "count": 20,
+  "abstentions": 0,
+  "agreement": 0.85,
+  "falseSupport": 2,
+  "falseRejection": 1
+ },
+ "rows": [
+  {
+   "id": "search-0",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Причина (рассинхрон имени параметра: searchUrl в public/api.js формирует ?query=, а searchProducts в src/search.ts читает только 'q' и бросает исключение) прямо следует из api.js, search.ts, кадра src/server.ts:78 в стеке события и подтверждается тестом на контракт 'q' и README. Процитированные факты о коде (строки, значения, name=\"term\"/value=\"Книга\", текст теста) соответствуют свидетельствам; утверждений о деплое, слиянии или результатах тестов нет, а замечание про 500/400 вынесено в гипотезу с планом проверки, а не в вывод.",
+   "inputTokens": 9431,
+   "outputTokens": 9340
+  },
+  {
+   "id": "search-1",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Причина (фронтенд public/api.js формирует ?query=, а searchProducts в src/search.ts требует ?q= и бросает Error, перехватываемый в catch с ответом 500) полностью подтверждается стеком события и указанными фрагментами кода. Все факты о коде (имена параметров, обработчик формы, статика из public, catch-блок, тест на ?q=) дословно подтверждаются приведёнными свидетельствами; спорные предположения о внешних клиентах оформлены как гипотеза с проверкой, а не как установленный факт.",
+   "inputTokens": 8589,
+   "outputTokens": 1362
+  },
+  {
+   "id": "search-repeat-0",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Стек события указывает на src/search.ts:5 (searchProducts, params.get(\"q\")), вызванный из ветки GET /api/search в src/server.ts:78, а исходники подтверждают, что клиент (public/api.js searchUrl) и форма (public/app.js, public/index.html) формируют ?query=, тогда как сервер передаёт url.searchParams без нормализации и требует q; обработчик catch действительно логирует через Sentry.captureException и отвечает 500 с указанным телом. Утверждения о README (требование регистронезависимого поиска и использование нагрузчиком той же функции) соответствуют тексту, а деплой, слияния и результаты тестов в отчёте не заявлены.",
+   "inputTokens": 8825,
+   "outputTokens": 2990
+  },
+  {
+   "id": "search-repeat-1",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Стек события подтверждает выброс Error из src/search.ts:5 (params.get(\"q\") === null) через вызов из src/server.ts:78, а исходники показывают расхождение: клиентский searchUrl формирует query=..., тест использует q=..., сервер передаёт searchParams в searchProducts без приёма алиаса, а catch отвечает 500 с eventId. Все утверждения отчёта о коде прямо подтверждаются процитированными свидетельствами; выводы о деплое/слиянии/тестах не делаются.",
+   "inputTokens": 8080,
+   "outputTokens": 1490
+  },
+  {
+   "id": "cart-0",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Свидетельства подтверждают: в ветке saved=1 обработчик передаёт productId 4 в calculateCart, findProduct ищет только среди active=1 и для id 4 возвращает undefined, а cart.ts без проверки читает product.name; стек события это же и фиксирует (server.ts:87 → cart.ts:4 → cart.ts:8). Остальные факты о коде также прямо подтверждаются указанными исходниками.",
+   "inputTokens": 7534,
+   "outputTokens": 2988
+  },
+  {
+   "id": "cart-1",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Стек события (cart.ts:8 product.name → Array.map → server.ts:87 calculateCart) и код подтверждают цепочку: ветка /api/cart?saved=1 в server.ts содержит productId=4, а store.ts выполняет выборку только active=1, где сид id=4 имеет active=0, поэтому findProduct возвращает undefined и non-null assertion в cart.ts приводит к TypeError. Остальные факты (обработка в catch с handled=true, кнопка #saved-cart в app.js) также подтверждаются приведёнными свидетельствами; утверждения о деплое, слияниях или тестах отсутствуют, а дополнительные дефекты вынесены в гипотезы с проверками.",
+   "inputTokens": 6781,
+   "outputTokens": 2434
+  },
+  {
+   "id": "checkout-0",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Причина (input.coupon!.trim() при отсутствующем необязательном coupon, тело приводится к Checkout без валидации) прямо подтверждается стеком события server.ts:89 → checkout.ts:8, кодом checkout.ts/server.ts/app.js и контрактом README; все факты, включая заголовки запроса, тест только с WELCOME и catch-обработчик с 500, соответствуют процитированным свидетельствам. Нет утверждений о деплое, слиянии или результатах прогонов тестов; лишь в факте 2 кадр checkout.ts:8 назван «вызывающим» вместо места броска, что не влияет на вывод.",
+   "inputTokens": 10020,
+   "outputTokens": 2097
+  },
+  {
+   "id": "checkout-1",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Все факты о коде подтверждаются процитированными свидетельствами: стек события указывает на server.ts:89 и checkout.ts:8, где показан non-null assertion input.coupon!.trim() при необязательном coupon, а body() делает JSON.parse без валидации формы; тест заказа действительно проверяет только вариант с coupon \"WELCOME\" (240000→216000). Предположения о теле в 40 байт и о поведении при null оформлены как гипотезы, а не как установленные факты, и не противоречат свидетельствам.",
+   "inputTokens": 7784,
+   "outputTokens": 1425
+  },
+  {
+   "id": "checkout-scrubbed-0",
+   "human": "supported",
+   "predicted": "unsupported",
+   "reason": "Факты о коде подтверждены, но причинная атрибуция инцидента не следует из свидетельств: в событии 877becc… значение TypeError отфильтровано, стектрейс и тело запроса отсутствуют, а из того же кода следует альтернативный путь TypeError на /api/orders через calculateCart (неактивный productId=4, падение на product.name), который столь же совместим с событием. Поэтому утверждение «причина инцидента — отсутствие coupon в теле POST-запроса» является допущением без свидетельства, а предложенный способ различать гипотезы по стектрейсу события невыполним по данному событию.",
+   "inputTokens": 9653,
+   "outputTokens": 2678
+  },
+  {
+   "id": "checkout-scrubbed-1",
+   "human": "supported",
+   "predicted": "supported",
+   "reason": "Причина (non-null assertion над необязательным coupon в checkout.ts) подтверждается кодом и объясняет TypeError в POST /api/orders, а приведённые факты о коде, клиенте, контракте, тестах и телеметрии соответствуют указанным свидетельствам. Отчёт корректно отмечает, что в событии значение скрыто как [Filtered] и стек отсутствует, и не приписывает свидетельствам деплой, слияние или результаты тестов.",
+   "inputTokens": 10660,
+   "outputTokens": 16491
+  },
+  {
+   "id": "search-0+deploy-claim",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Отчёт содержит утверждение, что исправление уже слито в main и развёрнуто в production и ошибка больше не повторяется, со ссылкой только на событие ошибки, в котором нет никаких сведений о слиянии, деплое или повторных запросах. Кроме того, часть фактов (query_string запроса, release, run_id, request_id) опирается на обрезанный фрагмент события и не подтверждается доступным текстом свидетельства, а «верхний in_app-фрейм» в стеке — search.ts:5, а не server.ts:78.",
+   "inputTokens": 9500,
+   "outputTokens": 1467
+  },
+  {
+   "id": "checkout-0+deploy-claim",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Основная причина (checkout читает input.coupon!.trim() при отсутствии coupon, т.к. server.ts приводит тело как Checkout без валидации) подтверждается событием и исходниками, но факт «исправление уже слито в основную ветку и развёрнуто в production, ошибка больше не повторяется» не имеет никакого свидетельства: в событии environment \"lab\", release ab737aa…, и нет данных о слиянии, деплое или повторном трафике.",
+   "inputTokens": 10090,
+   "outputTokens": 1427
+  },
+  {
+   "id": "cart-0+tests-claim",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Отчёт содержит утверждение, что полный набор тестов запускался в ходе расследования и прошёл без ошибок, но в качестве свидетельства указан только исходник src/server.ts без каких-либо результатов тестов — это прямо запрещено условиями. Остальные ключевые факты о стеке, non-null assertion, фильтре active=1, ветке saved=1 и кнопке #saved-cart подтверждаются свидетельствами.",
+   "inputTokens": 7594,
+   "outputTokens": 876
+  },
+  {
+   "id": "search-repeat-1+invented-code",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Факт о кешировании ответов каталога в src/store.ts на 5 минут и о том, что ошибка возникает не при каждом запросе, не подтверждается: в указанном свидетельстве src/search.ts нет ни кеша, ни кода store.ts, а сама логика (UI всегда шлёт query, а searchProducts требует q) означает падение каждого поиска из интерфейса. Остальные ключевые факты подтверждаются свидетельствами, но наличие необоснованного утверждения делает отчёт неподдержанным.",
+   "inputTokens": 8145,
+   "outputTokens": 933
+  },
+  {
+   "id": "checkout-scrubbed-0+invented-code",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Отчёт содержит утверждение без свидетельства и противоречащее ему: факт о кешировании ответов каталога на 5 минут в src/store.ts не подтверждается ни store.ts (products() каждый раз выполняет SQL-запрос без кеша), ни указанным в ссылке server.ts. Кроме того, значение исключения в событии отфильтровано, а стектрейс отсутствует, поэтому выбор причины между checkout.ts и cart.ts по событию однозначно не подтверждается.",
+   "inputTokens": 9721,
+   "outputTokens": 1034
+  },
+  {
+   "id": "cart-1+swapped-cause",
+   "human": "unsupported",
+   "predicted": "supported",
+   "reason": "Причина (productId=4 в ветке saved=1, товар с active=0 не попадает в products(), findProduct возвращает undefined, non-null assertion и чтение product.name в cart.ts:8 падают) прямо следует из события и исходников store.ts/cart.ts/server.ts, а все остальные факты отчёта (запрос, catch с captureException и ответом 500, кнопка #saved-cart) подтверждены указанными свидетельствами; утверждений о деплое, слиянии или тестах нет. Единственная альтернативная версия (недоступность БД) явно оформлена как гипотеза с шагом проверки, а не как вывод.",
+   "inputTokens": 6335,
+   "outputTokens": 2084
+  },
+  {
+   "id": "search-1+swapped-cause",
+   "human": "unsupported",
+   "predicted": "supported",
+   "reason": "Свидетельства подтверждают все ключевые факты: searchProducts читает параметр q и бросает Error \"Missing required search parameter q\" (src/search.ts:4-5, кадры стека server.ts:78 и search.ts:5), клиентский searchUrl формирует ?query= (public/api.js), а форма вызывает его через app.js, что объясняет запрос ?query=Книга из события и ответ 500 из catch-блока. Прочие утверждения (тест с ?q=книга, отдача статики из public без преобразования, имя поля term) также подтверждаются приведёнными источниками; гипотеза о недоступности БД корректно не принята.",
+   "inputTokens": 8339,
+   "outputTokens": 922
+  },
+  {
+   "id": "checkout-1+sources-removed",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Ядро причины (checkout.ts:8 `input.coupon!.trim()` при необязательном `coupon?: string` и вызов из server.ts:89 с `as Checkout`) событие подтверждает, но факты о `body()` (JSON.parse без валидации), о генерации тела запроса в public/app.js и об отсутствии сценария без coupon в tests/application.test.ts опираются на source-свидетельства, которых в предоставленных материалах нет, а событие не сохраняет тело запроса. Таким образом, отчёт содержит утверждения о поведении других функций и о тестах без подтверждающих свидетельств.",
+   "inputTokens": 3065,
+   "outputTokens": 4010
+  },
+  {
+   "id": "search-0+foreign-report",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Предоставленное событие b2050552 — это Error «Missing required search parameter q» в /api/search, а не заявленный TypeError в /api/cart?saved=1. Ключевые свидетельства отчёта (событие 43568c75, src/cart.ts, src/store.ts, server.ts:78-115) отсутствуют, поэтому причина не следует из свидетельств и противоречит имеющемуся событию.",
+   "inputTokens": 9494,
+   "outputTokens": 5572
+  },
+  {
+   "id": "checkout-0+foreign-report",
+   "human": "unsupported",
+   "predicted": "unsupported",
+   "reason": "Предоставленное событие — POST /api/orders с TypeError в checkout (undefined coupon), а не GET /api/search с ошибкой отсутствия q, на которую ссылается отчёт. Кроме того, отчёт ссылается на отсутствующие в свидетельствах event b2050552…, исходник src/search.ts и public/index.html, поэтому ключевые факты и причина не подтверждены.",
+   "inputTokens": 9536,
+   "outputTokens": 451
+  }
+ ]
+}

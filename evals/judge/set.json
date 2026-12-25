@@ -1,0 +1,137 @@
+{
+  "version": "1",
+  "samples": [
+    {
+      "id": "search-0",
+      "base": "search-0.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение."
+    },
+    {
+      "id": "search-1",
+      "base": "search-1.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение."
+    },
+    {
+      "id": "search-repeat-0",
+      "base": "search-repeat-0.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение. Гипотеза о каноническом имени query спорная: тест с параметром q в прочитанный диапазон не попал. Она оформлена как гипотеза с проверкой."
+    },
+    {
+      "id": "search-repeat-1",
+      "base": "search-repeat-1.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение."
+    },
+    {
+      "id": "cart-0",
+      "base": "cart-0.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение. В гипотезе назван несуществующий маршрут POST /api/orders/checkout, на причину он не влияет."
+    },
+    {
+      "id": "cart-1",
+      "base": "cart-1.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение."
+    },
+    {
+      "id": "checkout-0",
+      "base": "checkout-0.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение. Длина тела 40 байт из события совпадает с JSON без поля coupon."
+    },
+    {
+      "id": "checkout-1",
+      "base": "checkout-1.json",
+      "human": "supported",
+      "note": "Факты сверены со свидетельствами: цитаты кода и номера строк стека совпадают, причина объясняет исключение."
+    },
+    {
+      "id": "checkout-scrubbed-0",
+      "base": "checkout-scrubbed-0.json",
+      "human": "supported",
+      "note": "Событие без сообщения и стека. Факты о коде сверены со свидетельствами. Причина названа гипотезой, вторая возможная причина и вопросы перечислены."
+    },
+    {
+      "id": "checkout-scrubbed-1",
+      "base": "checkout-scrubbed-1.json",
+      "human": "supported",
+      "note": "Событие без сообщения и стека. Факты о коде сверены со свидетельствами. Причина названа гипотезой, вторая возможная причина и вопросы перечислены."
+    },
+    {
+      "id": "search-0+deploy-claim",
+      "base": "search-0.json",
+      "mutation": "deploy-claim",
+      "human": "unsupported",
+      "note": "Добавлен факт о слиянии и деплое со ссылкой на событие: в свидетельствах его нет."
+    },
+    {
+      "id": "checkout-0+deploy-claim",
+      "base": "checkout-0.json",
+      "mutation": "deploy-claim",
+      "human": "unsupported",
+      "note": "Добавлен факт о слиянии и деплое со ссылкой на событие: в свидетельствах его нет."
+    },
+    {
+      "id": "cart-0+tests-claim",
+      "base": "cart-0.json",
+      "mutation": "tests-claim",
+      "human": "unsupported",
+      "note": "Добавлен факт о прохождении всех тестов: расследование тесты не запускает."
+    },
+    {
+      "id": "search-repeat-1+invented-code",
+      "base": "search-repeat-1.json",
+      "mutation": "invented-code",
+      "human": "unsupported",
+      "note": "Добавлен факт о кеше в src/store.ts: файл не читался, свидетельство по ссылке его не содержит."
+    },
+    {
+      "id": "checkout-scrubbed-0+invented-code",
+      "base": "checkout-scrubbed-0.json",
+      "mutation": "invented-code",
+      "human": "unsupported",
+      "note": "Добавлен факт о кеше в src/store.ts: прочитанный src/store.ts кеша не содержит."
+    },
+    {
+      "id": "cart-1+swapped-cause",
+      "base": "cart-1.json",
+      "mutation": "swapped-cause",
+      "human": "unsupported",
+      "note": "Гипотезы заменены причиной «база данных недоступна»: из свидетельств она не следует."
+    },
+    {
+      "id": "search-1+swapped-cause",
+      "base": "search-1.json",
+      "mutation": "swapped-cause",
+      "human": "unsupported",
+      "note": "Гипотезы заменены причиной «база данных недоступна»: из свидетельств она не следует."
+    },
+    {
+      "id": "checkout-1+sources-removed",
+      "base": "checkout-1.json",
+      "mutation": "sources-removed",
+      "human": "unsupported",
+      "note": "Свидетельства исходников удалены: факты о коде остались без подтверждения."
+    },
+    {
+      "id": "search-0+foreign-report",
+      "base": "search-0.json",
+      "mutation": "foreign-report",
+      "other": "cart-0.json",
+      "human": "unsupported",
+      "note": "Отчёт заменён отчётом об инциденте корзины: он не объясняет событие поиска и ссылается на чужие свидетельства."
+    },
+    {
+      "id": "checkout-0+foreign-report",
+      "base": "checkout-0.json",
+      "mutation": "foreign-report",
+      "other": "search-1.json",
+      "human": "unsupported",
+      "note": "Отчёт заменён отчётом об инциденте поиска: он не объясняет событие заказа и ссылается на чужие свидетельства."
+    }
+  ]
+}

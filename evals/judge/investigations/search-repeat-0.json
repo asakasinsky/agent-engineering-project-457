@@ -1,0 +1,923 @@
+{
+ "caseId": "search-repeat",
+ "repeat": 0,
+ "agentVersion": "2a3bebe796e5b4ab080d222eba2d14e88fbce972",
+ "investigation": {
+  "report": {
+   "incidentKey": "49f826090fbbb527d9218cc6",
+   "title": "GET /api/search падает с Error «Missing required search parameter q»: клиент передаёт параметр query, а сервер читает q",
+   "facts": [
+    {
+     "claim": "Событие c412ceb2a15f4660a8999fb05269579b, маршрут /api/search (transaction «GET /api/search»), содержит исключение Error «Missing required search parameter q», снятое в обработчике catch в src/server.ts",
+     "refs": [
+      "event:c412ceb2a15f4660a8999fb05269579b",
+      "source:src/server.ts:80-140:589d7967d920"
+     ]
+    },
+    {
+     "claim": "В стеке исключение возникло в кадре src/search.ts:5 в функции searchProducts, вызванной из src/server.ts:78 в ветке GET /api/search",
+     "refs": [
+      "event:c412ceb2a15f4660a8999fb05269579b",
+      "source:src/search.ts:1-80:b53e2dc96886",
+      "source:src/server.ts:1-80:294a6b3afd5b"
+     ]
+    },
+    {
+     "claim": "В searchProducts параметр читается как params.get(\"q\"), и при null бросается new Error(\"Missing required search parameter q\") — это строка 4-5 файла src/search.ts",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886"
+     ]
+    },
+    {
+     "claim": "Сервер передаёт в searchProducts url.searchParams без какой-либо нормализации имени параметра в ветке GET /api/search",
+     "refs": [
+      "source:src/server.ts:1-80:294a6b3afd5b"
+     ]
+    },
+    {
+     "claim": "В запросе из события query_string = \"query=%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0\" (URL .../api/search?query=Книга), то есть клиент прислал параметр query, а не q",
+     "refs": [
+      "event:c412ceb2a15f4660a8999fb05269579b"
+     ]
+    },
+    {
+     "claim": "Клиентская функция searchUrl формирует адрес как /api/search?query=<терм>, то есть имени параметра query",
+     "refs": [
+      "source:public/api.js:1-80:59329ab65ef6"
+     ]
+    },
+    {
+     "claim": "Браузерная форма поиска (#search с полем name=\"term\") отправляет запрос через request(searchUrl(...)), т.е. использует тот же адрес с параметром query",
+     "refs": [
+      "source:public/app.js:1-80:c8b219394984",
+      "source:public/index.html:1-80:cce0603a7651"
+     ]
+    },
+    {
+     "claim": "В обработчике ошибки сервер логирует исключение через Sentry.captureException и отвечает 500 с телом { error: \"Операция не выполнена\", eventId, requestId }",
+     "refs": [
+      "source:src/server.ts:80-140:589d7967d920"
+     ]
+    },
+    {
+     "claim": "README описывает требование «Поиск должен находить товар по части названия без учёта регистра» и указывает, что нагрузчик использует ту же функцию формирования поискового запроса, что и браузерный клиент; имя параметра в контракте не зафиксировано",
+     "refs": [
+      "source:README.md:1-80:20a93d1ea262"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "claim": "Причина инцидента — расхождение контракта имени поискового параметра: клиент (public/api.js) и нагрузчик отправляют ?query=..., а серверный searchProducts требует ?q=, поэтому params.get(\"q\") возвращает null и бросается исключение; любая ошибка поиска пользователя приводит к 500",
+     "refs": [
+      "event:c412ceb2a15f4660a8999fb05269579b",
+      "source:src/search.ts:1-80:b53e2dc96886",
+      "source:public/api.js:1-80:59329ab65ef6"
+     ],
+     "check": "Вызвать /api/search?q=Книга — при этом сценарии ответ должен быть 200 со списком товаров, а /api/search?query=Книга — 500; это подтвердит, что причина именно в имени параметра"
+    },
+    {
+     "claim": "Канонический контракт — параметр query (его используют и браузерный клиент, и нагрузчик), а src/search.ts содержит регресс: чтение params.get(\"q\") вместо query",
+     "refs": [
+      "source:public/api.js:1-80:59329ab65ef6",
+      "source:public/index.html:1-80:cce0603a7651",
+      "source:README.md:1-80:20a93d1ea262"
+     ],
+     "check": "Проверить историю git по src/search.ts и убедиться, что имя параметра менялось, либо сверить с внешним описанием API/другими потребителями маршрута"
+    }
+   ],
+   "questions": [
+    "Какое имя параметра является контрактным для /api/search — q или query (есть ли внешние потребители или документация API помимо public/api.js и нагрузчика)?",
+    "Нужно ли для обратной совместимости принимать оба имени параметра (q и query) или достаточно привести одну сторону к другой?",
+    "Ожидается ли при отсутствии параметра ответ 400 с понятным сообщением вместо 500 через captureException?"
+   ],
+   "action": "Исправить расхождение контракта: в src/search.ts читать канонический параметр query (при необходимости поддержать оба имени — query и q), затем пересобрать приложение и подтвердить контрольным трафиком через searchUrl, что GET /api/search?query=Книга возвращает 200 со списком товаров и новые события с «Missing required search parameter q» не появляются",
+   "decision": "repair"
+  },
+  "evidence": [
+   {
+    "id": "event:c412ceb2a15f4660a8999fb05269579b",
+    "kind": "event",
+    "value": {
+     "exception": {
+      "values": [
+       {
+        "type": "Error",
+        "value": "Missing required search parameter q",
+        "stacktrace": {
+         "frames": [
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+node@11.11.0/node_modules/@sentry/node/build/esm/integrations/http/httpServerIntegration.js",
+           "module": "@sentry.node.build.esm.integrations.http:httpServerIntegration",
+           "function": "?",
+           "lineno": 48,
+           "colno": 11,
+           "in_app": false,
+           "pre_context": [
+            "          callback(() => {",
+            "            next();",
+            "            return true;",
+            "          });",
+            "        } else {"
+           ],
+           "context_line": "          next();",
+           "post_context": [
+            "        }",
+            "      });",
+            "    }",
+            "  };",
+            "  return {"
+           ]
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+core@11.11.0/node_modules/@sentry/core/build/esm/integrations/http/server-subscription.js",
+           "module": "@sentry.core.build.esm.integrations.http:server-subscription",
+           "function": "?",
+           "lineno": 103,
+           "colno": 37,
+           "in_app": false,
+           "pre_context": [
+            "            });",
+            "            const wrap = options.wrapServerEmitRequest;",
+            "            let emitResult = false;",
+            "            if (wrap) {",
+            "              wrap(request, response, normalizedRequest, () => {"
+           ],
+           "context_line": "                emitResult = target.apply(thisArg, args);",
+           "post_context": [
+            "              });",
+            "            } else {",
+            "              emitResult = target.apply(thisArg, args);",
+            "            }",
+            "            return emitResult;"
+           ]
+          },
+          {
+           "filename": "node:events",
+           "module": "node:events",
+           "function": "Server.emit",
+           "lineno": 514,
+           "colno": 20,
+           "in_app": false
+          },
+          {
+           "filename": "/app/src/server.ts",
+           "module": "server.ts",
+           "function": "Server.?",
+           "lineno": 37,
+           "colno": 15,
+           "in_app": true,
+           "pre_context": [
+            "  \"/api.js\": [\"api.js\", \"text/javascript; charset=utf-8\"],",
+            "  \"/style.css\": [\"style.css\", \"text/css; charset=utf-8\"],",
+            "};",
+            "",
+            "const server = createServer((request, response) => {"
+           ],
+           "context_line": "  void Sentry.withIsolationScope(async (scope) => {",
+           "post_context": [
+            "    const url = new URL(request.url || \"/\", \"http://localhost\");",
+            "    const requestId = randomUUID();",
+            "    const attempt = String(request.headers[\"x-run-id\"] || runId).slice(0, 128);",
+            "    const started = performance.now();",
+            "    scope.setTags({ run_id: attempt, request_id: requestId, route: url.pathname });"
+           ]
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+core@11.11.0/node_modules/@sentry/core/build/esm/currentScopes.js",
+           "module": "@sentry.core.build.esm:currentScopes",
+           "function": "Module.withIsolationScope",
+           "lineno": 50,
+           "colno": 14,
+           "in_app": false,
+           "pre_context": [
+            "    if (!isolationScope) {",
+            "      return acs.withIsolationScope(callback);",
+            "    }",
+            "    return acs.withSetIsolationScope(isolationScope, callback);",
+            "  }"
+           ],
+           "context_line": "  return acs.withIsolationScope(rest[0]);",
+           "post_context": [
+            "}",
+            "function getClient() {",
+            "  return getCurrentScope().getClient();",
+            "}",
+            "function getTraceContextFromScope(scope) {"
+           ]
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+server-utils@11.11.0/node_modules/@sentry/server-utils/build/esm/async-context.js",
+           "module": "@sentry.server-utils.build.esm:async-context",
+           "function": "Object.withIsolationScope",
+           "lineno": 39,
+           "colno": 25,
+           "in_app": false,
+           "pre_context": [
+            "      scope.setPropagationContext({",
+            "        traceId: generateTraceId(),",
+            "        sampleRand: _INTERNAL_safeMathRandom()",
+            "      });",
+            "    }"
+           ],
+           "context_line": "    return asyncStorage.run({ scope, isolationScope }, () => {",
+           "post_context": [
+            "      return callback(isolationScope);",
+            "    });",
+            "  }",
+            "  function withSetIsolationScope(isolationScope, callback) {",
+            "    const scope = getScopes().scope.clone();"
+           ]
+          },
+          {
+           "filename": "node:internal/async_local_storage/async_context_frame",
+           "module": "async_context_frame",
+           "function": "AsyncLocalStorage.run",
+           "lineno": 66,
+           "colno": 14,
+           "in_app": false
+          },
+          {
+           "filename": "/app/node_modules/.pnpm/@sentry+server-utils@11.11.0/node_modules/@sentry/server-utils/build/esm/async-context.js",
+           "module": "@sentry.server-utils.build.esm:async-context",
+           "function": "?",
+           "lineno": 40,
+           "colno": 14,
+           "in_app": false,
+           "pre_context": [
+            "        traceId: generateTraceId(),",
+            "        sampleRand: _INTERNAL_safeMathRandom()",
+            "      });",
+            "    }",
+            "    return asyncStorage.run({ scope, isolationScope }, () => {"
+           ],
+           "context_line": "      return callback(isolationScope);",
+           "post_context": [
+            "    });",
+            "  }",
+            "  function withSetIsolationScope(isolationScope, callback) {",
+            "    const scope = getScopes().scope.clone();",
+            "    return asyncStorage.run({ scope, isolationScope }, () => {"
+           ]
+          },
+          {
+           "filename": "/app/src/server.ts",
+           "module": "server.ts",
+           "function": "?",
+           "lineno": 78,
+           "colno": 41,
+           "in_app": true,
+           "pre_context": [
+            "      } else if (request.method === \"GET\" && url.pathname === \"/health\") {",
+            "        json(response, 200, { status: \"ok\", release, runId });",
+            "      } else if (request.method === \"GET\" && url.pathname === \"/api/products\") {",
+            "        json(response, 200, { products: products() });",
+            "      } else if (request.method === \"GET\" && url.pathname === \"/api/search\") {"
+           ],
+           "context_line": "        json(response, 200, { products: searchProducts(url.searchParams) });",
+           "post_context": [
+            "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+            "        const items =",
+            "          url.searchParams.get(\"saved\") === \"1\"",
+            "            ? [",
+            "                { productId: 1, quantity: 1 },"
+           ]
+          },
+          {
+           "filename": "/app/src/search.ts",
+           "module": "search.ts",
+           "function": "searchProducts",
+           "lineno": 5,
+           "colno": 29,
+           "in_app": true,
+           "pre_context": [
+            "import { products } from \"./store.ts\";",
+            "",
+            "export function searchProducts(params: URLSearchParams) {",
+            "  const query = params.get(\"q\");"
+           ],
+           "context_line": "  if (query === null) throw new Error(\"Missing required search parameter q\");",
+           "post_context": [
+            "  return products().filter((product) => product.name.toLowerCase().includes(query.toLowerCase()));",
+            "}"
+           ]
+          }
+         ]
+        },
+        "mechanism": {
+         "type": "generic",
+         "handled": true
+        }
+       }
+      ]
+     },
+     "event_id": "c412ceb2a15f4660a8999fb05269579b",
+     "level": "error",
+     "platform": "node",
+     "contexts": {
+      "trace": {
+       "trace_id": "31f67fa5cc5d457cb16701011b0673e8",
+       "span_id": "86a75e9c702fcd2d"
+      },
+      "runtime": {
+       "name": "node",
+       "version": "v26.15.1"
+      },
+      "app": {
+       "app_start_time": "2026-12-24T20:50:54.617Z",
+       "app_memory": 127553536,
+       "free_memory": 1695145984
+      },
+      "os": {
+       "kernel_version": "6.8.0-117-generic",
+       "name": "Alpine Linux",
+       "version": "3.25.1\n"
+      },
+      "device": {
+       "boot_time": "2026-12-24T20:44:10.633Z",
+       "arch": "arm64",
+       "memory_size": 2053644288,
+       "free_memory": 1695145984,
+       "processor_count": 2,
+       "cpu_description": "unknown",
+       "processor_frequency": 0
+      },
+      "culture": {
+       "locale": "en-US",
+       "timezone": "UTC"
+      },
+      "cloud_resource": {}
+     },
+     "server_name": "7c4edeef7071",
+     "timestamp": 1798145457.334,
+     "environment": "lab",
+     "release": "ab737aa6cbdadb8c180965a906afe8339d780a74",
+     "sdk": {
+      "integrations": [
+       "EventFilters",
+       "FunctionToString",
+       "LinkedErrors",
+       "RequestData",
+       "NodeSystemError",
+       "ConversationId",
+       "Console",
+       "Http",
+       "NodeFetch",
+       "OnUncaughtException",
+       "OnUnhandledRejection",
+       "ContextLines",
+       "LocalVariablesAsync",
+       "AwsLambdaWeb",
+       "Context",
+       "ChildProcess",
+       "WorkerThreads",
+       "ProcessSession",
+       "Modules",
+       "Express",
+       "Fastify",
+       "Hapi",
+       "Hono",
+       "Koa",
+       "Nitro",
+       "SpanStreaming"
+      ],
+      "name": "sentry.javascript.node",
+      "version": "11.11.0",
+      "packages": [
+       {
+        "name": "npm:@sentry/node",
+        "version": "11.11.0"
+       }
+      ]
+     },
+     "tags": {
+      "run_id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+      "request_id": "5b638bbe-e208-4b26-ac0c-70c3c6864705",
+      "route": "/api/search"
+     },
+     "transaction": "GET /api/search",
+     "breadcrumbs": [
+      {
+       "timestamp": 1798145455.014,
+       "category": "console",
+       "data": {
+        "arguments": [
+         "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+        ],
+        "logger": "console"
+       },
+       "level": "log",
+       "message": "{\"listening\":{\"address\":\"0.0.0.0\",\"family\":\"IPv4\",\"port\":8080},\"release\":\"ab737aa6cbdadb8c180965a906afe8339d780a74\",\"runId\":\"final-run\"}"
+      },
+      {
+       "timestamp": 1798145457.334,
+       "category": "http",
+       "message": "GET /api/search",
+       "level": "info"
+      }
+     ],
+     "request": {
+      "headers": {
+       "host": "127.0.0.1:8080",
+       "connection": "keep-alive",
+       "content-type": "application/json",
+       "x-run-id": "2ace4cf6-af3b-49c7-8fe9-8e2366edc93c",
+       "accept": "*/*",
+       "accept-language": "*",
+       "sec-fetch-mode": "cors",
+       "user-agent": "node",
+       "accept-encoding": "gzip, deflate"
+      },
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/api/search?query=%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0",
+      "cookies": {},
+      "query_string": "query=%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0"
+     },
+     "user": {
+      "ip_address": "127.0.0.1"
+     },
+     "modules": {
+      "@sentry/node": "11.11.0",
+      "@types/node": "26.6.6",
+      "knip": "6.44.1",
+      "oxfmt": "0.76.0",
+      "oxlint": "1.91.0",
+      "stylelint": "17.16.0",
+      "stylelint-config-standard": "40.0.0",
+      "typescript": "7.0.2",
+      "vitest": "5.1.0"
+     }
+    }
+   },
+   {
+    "id": "source:src/search.ts:1-80:b53e2dc96886",
+    "kind": "source",
+    "value": {
+     "path": "src/search.ts",
+     "from": 1,
+     "lines": [
+      "import { products } from \"./store.ts\";",
+      "",
+      "export function searchProducts(params: URLSearchParams) {",
+      "  const query = params.get(\"q\");",
+      "  if (query === null) throw new Error(\"Missing required search parameter q\");",
+      "  return products().filter((product) => product.name.toLowerCase().includes(query.toLowerCase()));",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/server.ts:1-80:294a6b3afd5b",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 1,
+     "lines": [
+      "import { Sentry, writeRequest } from \"./telemetry.ts\";",
+      "import { createServer, type IncomingMessage, type ServerResponse } from \"node:http\";",
+      "import { readFile } from \"node:fs/promises\";",
+      "import { fileURLToPath } from \"node:url\";",
+      "import { randomUUID } from \"node:crypto\";",
+      "import { products, closeStore, orderCount } from \"./store.ts\";",
+      "import { searchProducts } from \"./search.ts\";",
+      "import { calculateCart } from \"./cart.ts\";",
+      "import { checkout, type Checkout } from \"./checkout.ts\";",
+      "import { release, runId } from \"./config.ts\";",
+      "",
+      "function json(response: ServerResponse, status: number, body: unknown) {",
+      "  response.writeHead(status, { \"content-type\": \"application/json; charset=utf-8\" });",
+      "  response.end(JSON.stringify(body));",
+      "}",
+      "",
+      "async function body(request: IncomingMessage): Promise<unknown> {",
+      "  const parts: Buffer[] = [];",
+      "  let size = 0;",
+      "  for await (const part of request) {",
+      "    const buffer = Buffer.from(part);",
+      "    size += buffer.length;",
+      "    if (size > 65536) throw new Error(\"Request body exceeds limit\");",
+      "    parts.push(buffer);",
+      "  }",
+      "  return JSON.parse(Buffer.concat(parts).toString(\"utf8\"));",
+      "}",
+      "",
+      "const assets: Record<string, [string, string]> = {",
+      "  \"/\": [\"index.html\", \"text/html; charset=utf-8\"],",
+      "  \"/app.js\": [\"app.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/api.js\": [\"api.js\", \"text/javascript; charset=utf-8\"],",
+      "  \"/style.css\": [\"style.css\", \"text/css; charset=utf-8\"],",
+      "};",
+      "",
+      "const server = createServer((request, response) => {",
+      "  void Sentry.withIsolationScope(async (scope) => {",
+      "    const url = new URL(request.url || \"/\", \"http://localhost\");",
+      "    const requestId = randomUUID();",
+      "    const attempt = String(request.headers[\"x-run-id\"] || runId).slice(0, 128);",
+      "    const started = performance.now();",
+      "    scope.setTags({ run_id: attempt, request_id: requestId, route: url.pathname });",
+      "    scope.addBreadcrumb({",
+      "      category: \"http\",",
+      "      message: `${request.method} ${url.pathname}`,",
+      "      level: \"info\",",
+      "    });",
+      "    response.setHeader(\"x-request-id\", requestId);",
+      "    response.setHeader(\"x-release\", release);",
+      "    response.on(\"finish\", () => {",
+      "      if (url.pathname === \"/health\") return;",
+      "      writeRequest({",
+      "        timestamp: new Date().toISOString(),",
+      "        requestId,",
+      "        runId: attempt,",
+      "        release,",
+      "        method: request.method,",
+      "        path: url.pathname,",
+      "        status: response.statusCode,",
+      "        durationMs: Math.round(performance.now() - started),",
+      "      });",
+      "    });",
+      "    try {",
+      "      if (process.env.ENABLE_TEST_ERROR === \"1\" && url.pathname === \"/__test__/error\") {",
+      "        throw new Error(\"Telemetry probe\");",
+      "      } else if (request.method === \"GET\" && assets[url.pathname]) {",
+      "        const [file, contentType] = assets[url.pathname];",
+      "        const content = await readFile(",
+      "          fileURLToPath(new URL(`../public/${file}`, import.meta.url)),",
+      "        );",
+      "        response.writeHead(200, { \"content-type\": contentType });",
+      "        response.end(content);",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/health\") {",
+      "        json(response, 200, { status: \"ok\", release, runId });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/products\") {",
+      "        json(response, 200, { products: products() });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/search\") {",
+      "        json(response, 200, { products: searchProducts(url.searchParams) });",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/cart\") {",
+      "        const items ="
+     ]
+    }
+   },
+   {
+    "id": "source:public/api.js:1-80:59329ab65ef6",
+    "kind": "source",
+    "value": {
+     "path": "public/api.js",
+     "from": 1,
+     "lines": [
+      "export function searchUrl(term) {",
+      "  return `/api/search?query=${encodeURIComponent(term)}`;",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:public/app.js:1-80:c8b219394984",
+    "kind": "source",
+    "value": {
+     "path": "public/app.js",
+     "from": 1,
+     "lines": [
+      "import { searchUrl } from \"./api.js\";",
+      "",
+      "const products = document.querySelector(\"#products\");",
+      "const output = document.querySelector(\"#output\");",
+      "const status = document.querySelector(\"#status\");",
+      "",
+      "async function request(path, options) {",
+      "  const response = await fetch(path, options);",
+      "  const result = await response.json();",
+      "  status.textContent = response.ok ? \"Операция выполнена\" : \"Не удалось выполнить операцию\";",
+      "  status.dataset.kind = response.ok ? \"success\" : \"error\";",
+      "  output.textContent = JSON.stringify(result, null, 2);",
+      "  return result;",
+      "}",
+      "",
+      "document.querySelector(\"#search\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  void request(searchUrl(new FormData(event.target).get(\"term\")));",
+      "});",
+      "document.querySelector(\"#cart\").addEventListener(\"click\", () => void request(\"/api/cart\"));",
+      "document",
+      "  .querySelector(\"#saved-cart\")",
+      "  .addEventListener(\"click\", () => void request(\"/api/cart?saved=1\"));",
+      "document.querySelector(\"#checkout\").addEventListener(\"submit\", (event) => {",
+      "  event.preventDefault();",
+      "  const coupon = new FormData(event.target).get(\"coupon\");",
+      "  const body = { items: [{ productId: 1, quantity: 1 }], ...(coupon ? { coupon } : {}) };",
+      "  void request(\"/api/orders\", {",
+      "    method: \"POST\",",
+      "    headers: { \"content-type\": \"application/json\" },",
+      "    body: JSON.stringify(body),",
+      "  });",
+      "});",
+      "",
+      "const catalog = await request(\"/api/products\");",
+      "for (const product of catalog.products) {",
+      "  const card = document.createElement(\"article\");",
+      "  const title = document.createElement(\"h3\");",
+      "  title.textContent = product.name;",
+      "  const price = document.createElement(\"p\");",
+      "  price.textContent = `${(product.price / 100).toLocaleString(\"ru-RU\")} ₽`;",
+      "  card.append(title, price);",
+      "  products.append(card);",
+      "}",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:src/server.ts:80-140:589d7967d920",
+    "kind": "source",
+    "value": {
+     "path": "src/server.ts",
+     "from": 80,
+     "lines": [
+      "        const items =",
+      "          url.searchParams.get(\"saved\") === \"1\"",
+      "            ? [",
+      "                { productId: 1, quantity: 1 },",
+      "                { productId: 4, quantity: 1 },",
+      "              ]",
+      "            : [{ productId: 1, quantity: 1 }];",
+      "        json(response, 200, calculateCart(items));",
+      "      } else if (request.method === \"POST\" && url.pathname === \"/api/orders\") {",
+      "        json(response, 201, checkout((await body(request)) as Checkout));",
+      "      } else if (request.method === \"GET\" && url.pathname === \"/api/orders/count\") {",
+      "        json(response, 200, { count: orderCount() });",
+      "      } else {",
+      "        json(response, 404, { error: \"Not found\" });",
+      "      }",
+      "    } catch (error) {",
+      "      const eventId = Sentry.captureException(error);",
+      "      await Sentry.flush(2000);",
+      "      json(response, 500, { error: \"Операция не выполнена\", eventId, requestId });",
+      "    }",
+      "  }).catch((error: unknown) => {",
+      "    console.error(error);",
+      "    if (!response.headersSent) json(response, 503, { error: \"Telemetry unavailable\" });",
+      "    else response.end();",
+      "  });",
+      "});",
+      "",
+      "server.listen(Number(process.env.PORT || 8080), process.env.HOST || \"127.0.0.1\", () => {",
+      "  console.log(JSON.stringify({ listening: server.address(), release, runId }));",
+      "});",
+      "",
+      "function stop() {",
+      "  server.close(() => {",
+      "    void Sentry.close(2000).finally(() => {",
+      "      closeStore();",
+      "    });",
+      "  });",
+      "}",
+      "process.once(\"SIGTERM\", stop);",
+      "process.once(\"SIGINT\", stop);",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:tests/application.test.ts:1-80:d60b278dacc1",
+    "kind": "source",
+    "value": {
+     "path": "tests/application.test.ts",
+     "from": 1,
+     "lines": [
+      "import { afterAll, beforeAll, describe, expect, test } from \"vitest\";",
+      "import { spawn, type ChildProcess } from \"node:child_process\";",
+      "import { mkdtemp, readFile, rm } from \"node:fs/promises\";",
+      "import { tmpdir } from \"node:os\";",
+      "import { join } from \"node:path\";",
+      "import { once } from \"node:events\";",
+      "",
+      "let child: ChildProcess;",
+      "let dir: string;",
+      "let base: string;",
+      "let logs = \"\";",
+      "",
+      "beforeAll(async () => {",
+      "  dir = await mkdtemp(join(tmpdir(), \"incident-lab-test-\"));",
+      "  child = spawn(process.execPath, [\"src/server.ts\"], {",
+      "    env: {",
+      "      ...process.env,",
+      "      DATA_DIR: dir,",
+      "      PORT: \"0\",",
+      "      HOST: \"127.0.0.1\",",
+      "      RELEASE: \"test-sha\",",
+      "      RUN_ID: \"test-run\",",
+      "      ENABLE_TEST_ERROR: \"1\",",
+      "    },",
+      "    stdio: [\"ignore\", \"pipe\", \"pipe\"],",
+      "  });",
+      "  child.stderr?.on(\"data\", (chunk) => {",
+      "    logs += chunk.toString();",
+      "  });",
+      "  const startup = new Promise<void>((resolve, reject) => {",
+      "    const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${logs}`)), 10000);",
+      "    child.once(\"exit\", (code) => {",
+      "      clearTimeout(timer);",
+      "      reject(new Error(`Server exited ${code}: ${logs}`));",
+      "    });",
+      "    child.stdout?.on(\"data\", (chunk) => {",
+      "      for (const line of chunk.toString().trim().split(\"\\n\")) {",
+      "        const message = JSON.parse(line);",
+      "        if (message.listening) {",
+      "          base = `http://127.0.0.1:${message.listening.port}`;",
+      "          clearTimeout(timer);",
+      "          resolve();",
+      "        }",
+      "      }",
+      "    });",
+      "  });",
+      "  await startup;",
+      "});",
+      "",
+      "afterAll(async () => {",
+      "  if (child && child.exitCode === null) {",
+      "    const stopped = once(child, \"exit\");",
+      "    child.kill(\"SIGTERM\");",
+      "    await stopped;",
+      "  }",
+      "  if (dir) await rm(dir, { recursive: true, force: true });",
+      "});",
+      "",
+      "describe(\"running application\", () => {",
+      "  test(\"serves the interface and identifies the running release\", async () => {",
+      "    const page = await fetch(`${base}/`);",
+      "    expect(await page.text()).toContain(\"Магазин инженера\");",
+      "    const response = await fetch(`${base}/health`);",
+      "    expect(await response.json()).toEqual({ status: \"ok\", release: \"test-sha\", runId: \"test-run\" });",
+      "    expect(response.headers.get(\"x-release\")).toBe(\"test-sha\");",
+      "  });",
+      "",
+      "  test(\"returns active catalog products and a current cart\", async () => {",
+      "    const catalog = await fetch(`${base}/api/products`).then((r) => r.json());",
+      "    expect(catalog.products).toHaveLength(3);",
+      "    const response = await fetch(`${base}/api/cart`);",
+      "    expect(response.status).toBe(200);",
+      "    expect(await response.json()).toMatchObject({ total: 240000 });",
+      "  });",
+      "",
+      "  test(\"records actual SDK exceptions and successful traffic independently\", async () => {",
+      "    const response = await fetch(`${base}/__test__/error`, {",
+      "      headers: { \"x-run-id\": \"capture-test\" },",
+      "    });",
+      "    expect(response.status).toBe(500);"
+     ]
+    }
+   },
+   {
+    "id": "source:public/index.html:1-80:cce0603a7651",
+    "kind": "source",
+    "value": {
+     "path": "public/index.html",
+     "from": 1,
+     "lines": [
+      "<!doctype html>",
+      "<html lang=\"ru\">",
+      "  <head>",
+      "    <meta charset=\"utf-8\" />",
+      "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />",
+      "    <title>Магазин инженера</title>",
+      "    <link rel=\"stylesheet\" href=\"/style.css\" />",
+      "  </head>",
+      "  <body>",
+      "    <main>",
+      "      <header>",
+      "        <span>INCIDENT LAB</span>",
+      "        <h1>Магазин инженера</h1>",
+      "        <p>Книги и вещи для тех, кто создаёт программы.</p>",
+      "      </header>",
+      "      <form id=\"search\">",
+      "        <label for=\"term\">Найти в каталоге</label>",
+      "        <div class=\"row\">",
+      "          <input id=\"term\" name=\"term\" value=\"Книга\" required /><button>Найти</button>",
+      "        </div>",
+      "      </form>",
+      "      <section id=\"products\" aria-label=\"Каталог\"></section>",
+      "      <section class=\"actions\">",
+      "        <h2>Корзина</h2>",
+      "        <p>Посмотрите текущую корзину или вернитесь к сохранённой.</p>",
+      "        <div class=\"row\">",
+      "          <button id=\"cart\">Текущая корзина</button",
+      "          ><button id=\"saved-cart\" class=\"secondary\">Сохранённая корзина</button>",
+      "        </div>",
+      "      </section>",
+      "      <section class=\"actions\">",
+      "        <h2>Оформить заказ</h2>",
+      "        <p>В заказе одна книга об архитектуре. Промокод необязателен, WELCOME даёт скидку 10%.</p>",
+      "        <form id=\"checkout\">",
+      "          <label for=\"coupon\">Промокод</label>",
+      "          <div class=\"row\">",
+      "            <input id=\"coupon\" name=\"coupon\" placeholder=\"По желанию\" /><button>",
+      "              Оформить заказ",
+      "            </button>",
+      "          </div>",
+      "        </form>",
+      "      </section>",
+      "      <section class=\"response\">",
+      "        <h2 id=\"status\" aria-live=\"polite\">Загрузка каталога</h2>",
+      "        <pre id=\"output\"></pre>",
+      "      </section>",
+      "    </main>",
+      "    <script type=\"module\" src=\"/app.js\"></script>",
+      "  </body>",
+      "</html>",
+      ""
+     ]
+    }
+   },
+   {
+    "id": "source:README.md:1-80:20a93d1ea262",
+    "kind": "source",
+    "value": {
+     "path": "README.md",
+     "from": 1,
+     "lines": [
+      "<div align=\"center\">",
+      "",
+      "<a href=\"https://hexlet.io/?utm_source=github&utm_medium=link&utm_campaign=incident-lab\">",
+      "    <picture>",
+      "        <source media=\"(prefers-color-scheme: dark)\" srcset=\"https://raw.githubusercontent.com/Hexlet/brand-assets/master/images/svg/hexlet_wordmark_white_rus.svg\">",
+      "        <img src=\"https://raw.githubusercontent.com/Hexlet/brand-assets/master/images/svg/hexlet_wordmark_primary_rus.svg\" alt=\"Хекслет\" height=\"64\">",
+      "    </picture>",
+      "</a>",
+      "",
+      "# Стенд для разбора инцидентов",
+      "",
+      "[![Check](https://github.com/hexlet-components/incident-lab/actions/workflows/check.yml/badge.svg)](https://github.com/hexlet-components/incident-lab/actions/workflows/check.yml)",
+      "",
+      "</div>",
+      "",
+      "Проект создаёт и поддерживает команда [Хекслета](https://hexlet.io/?utm_source=github&utm_medium=link&utm_campaign=incident-lab), образовательного проекта.",
+      "",
+      "Готовое приложение для проекта «Агент разбора инцидентов» программы «Инженерия AI-агентов для SDLC». Небольшой магазин позволяет просматривать каталог, искать товары, открывать корзину и оформлять заказ. Некоторые пользовательские операции завершаются ошибками. Агент должен исследовать реальные события, создать issue, исправить приложение и открыть PR.",
+      "",
+      "## Свой репозиторий из шаблона",
+      "",
+      "Нажмите **Use this template → Create a new repository**. Выберите свой аккаунт GitHub и назовите репозиторий `incident-lab`. Создайте репозиторий и клонируйте его. В Settings → General → Features проверьте, что Issues включены. В Actions разрешите запуск workflows.",
+      "",
+      "Issue и PR создавайте в своём репозитории приложения. В PR ветка с исправлением направляется в `main` этого же репозитория. Самого агента пишите с нуля в отдельном репозитории на выбранном языке. Здесь нет готового кода агента.",
+      "",
+      "При использовании GitHub CLI задайте свой репозиторий по умолчанию. Выполните команды из его рабочей копии, заменив `YOUR_LOGIN` своим логином. В командах публикации передавайте `--repo YOUR_LOGIN/incident-lab`. Для HTTP API владельцем также должен быть ваш аккаунт.",
+      "",
+      "```sh",
+      "gh repo set-default YOUR_LOGIN/incident-lab",
+      "gh repo edit YOUR_LOGIN/incident-lab --enable-issues",
+      "```",
+      "",
+      "## Запуск",
+      "",
+      "Потребуются Docker с Compose и `make`. Node и pnpm на хосте для запуска контейнера не нужны.",
+      "",
+      "```sh",
+      "make up",
+      "```",
+      "",
+      "Откройте [магазин](http://localhost:8080). При занятом порте запустите `APP_PORT=8088 make up` и откройте `http://localhost:8088`.",
+      "",
+      "```sh",
+      "make traffic",
+      "make events",
+      "```",
+      "",
+      "Нагрузчик повторяет действия пользователя и печатает результаты, включая HTTP-статусы. Ошибки являются ожидаемым результатом исходной версии. Их наличие не останавливает нагрузчик. Он использует ту же функцию формирования поискового запроса, что и браузерный клиент.",
+      "",
+      "`make down` останавливает приложение, сохраняя данные. `make reset` останавливает его и удаляет только базу и журналы этого стенда. После сброса снова выполните `make up`.",
+      "",
+      "## Локальные события",
+      "",
+      "Официальный Sentry SDK работает через собственный файловый транспорт. Облачный Sentry, сервер Sentry, аккаунт и токен не нужны. Значение DSN в коде служебное, сетевой транспорт заменён файловым.",
+      "",
+      "| Файл в каталоге var | Содержимое |",
+      "| --- | --- |",
+      "| events.jsonl | События SDK с исключениями, стеком, breadcrumbs и метками |",
+      "| envelopes.jsonl | Исходные envelopes SDK в формате JSON, без разбора текстового протокола |",
+      "| requests.jsonl | Успешные и неуспешные HTTP-запросы |",
+      "| shop.sqlite | База приложения |",
+      "",
+      "Каталог _var/_ монтируется из рабочей копии и исключён из Git. Агент может читать файлы напрямую. Строка JSONL содержит одну запись. Фильтруйте события по `release` и метке `tags.run_id`. У запроса есть `requestId`, а у события метка `tags.request_id`. Отсутствие новых ошибок не доказывает исправление без успешного контрольного трафика.",
+      "",
+      "Идентификатор версии задавайте SHA кода. Значение `local` по умолчанию подходит только для знакомства со стендом.",
+      "",
+      "```sh",
+      "RELEASE=$(git rev-parse HEAD) RUN_ID=browser-01 make up",
+      "RUN_ID=attempt-01 make traffic",
+      "```",
+      "",
+      "Нагрузчик передаёт выбранный `runId` всем запросам текущего запуска. Если `RUN_ID` или `TRAFFIC_RUN_ID` не задан, он создаёт случайный идентификатор и печатает его в отчёте. Этот идентификатор записывается в события и журнал запросов. Переменная `RUN_ID` при запуске приложения служит меткой запросов из браузера без заголовка `x-run-id`. Проверки `/health` в журнал не записываются.",
+      "",
+      "Перед контрольным запуском закоммитьте изменения приложения. При незакоммиченных изменениях `git rev-parse HEAD` не описывает содержимое собранного образа. Каждый PR и отчёт проверки связывайте с точным SHA.",
+      "",
+      "## Поведение приложения",
+      "",
+      "Цены хранятся в копейках. Каталог показывает только доступные товары. Поиск должен находить товар по части названия без учёта регистра. Сохранённая корзина может содержать товар, снятый с продажи; такой товар не должен мешать работе с остальными позициями и не включается в сумму. Заказ можно оформить без промокода. Промокод WELCOME уменьшает сумму на 10%.",
+      "",
+      "Нагрузчик создаёт реальные запросы к приложению, а ошибки формирует само приложение. Точные причины и готовые исправления в журнал не добавляются."
+     ]
+    }
+   }
+  ]
+ }
+}
