@@ -1,0 +1,450 @@
+{
+ "count": 24,
+ "cases": 8,
+ "wins": 3,
+ "regressions": 0,
+ "delta": 0.125,
+ "interval95": [
+  0,
+  0.375
+ ],
+ "seed": 20261225,
+ "leftSuccesses": 15,
+ "rightSuccesses": 18,
+ "leftConfigHash": "ad0ae69aca2fb009",
+ "rightConfigHash": "eae911dce57a4116",
+ "pairs": [
+  {
+   "caseId": "search",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 158118,
+    "inputTokens": 247461,
+    "outputTokens": 7734,
+    "costUsd": 0.007622209999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 159237,
+    "inputTokens": 188443,
+    "outputTokens": 7349,
+    "costUsd": 0.00672256
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 171936,
+    "inputTokens": 169495,
+    "outputTokens": 10042,
+    "costUsd": 0.007683270000000001
+   },
+   "right": {
+    "success": true,
+    "durationMs": 158567,
+    "inputTokens": 125129,
+    "outputTokens": 7721,
+    "costUsd": 0.00603206
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 177012,
+    "inputTokens": 168126,
+    "outputTokens": 9561,
+    "costUsd": 0.00769454
+   },
+   "right": {
+    "success": true,
+    "durationMs": 166742,
+    "inputTokens": 160342,
+    "outputTokens": 8736,
+    "costUsd": 0.007011730000000001
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 171809,
+    "inputTokens": 212039,
+    "outputTokens": 9588,
+    "costUsd": 0.00829562
+   },
+   "right": {
+    "success": true,
+    "durationMs": 143796,
+    "inputTokens": 106620,
+    "outputTokens": 6545,
+    "costUsd": 0.0054442299999999996
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 10557,
+    "inputTokens": 8445,
+    "outputTokens": 184,
+    "costUsd": 0.00025876
+   },
+   "right": {
+    "success": false,
+    "durationMs": 14449,
+    "inputTokens": 10539,
+    "outputTokens": 378,
+    "costUsd": 0.00045264000000000003
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 163,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 240,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 206197,
+    "inputTokens": 228477,
+    "outputTokens": 12687,
+    "costUsd": 0.00979884
+   },
+   "right": {
+    "success": true,
+    "durationMs": 208226,
+    "inputTokens": 229390,
+    "outputTokens": 10914,
+    "costUsd": 0.008967039999999999
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 1153,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": true,
+    "durationMs": 83538,
+    "inputTokens": 37479,
+    "outputTokens": 6562,
+    "costUsd": 0.00427541
+   }
+  },
+  {
+   "caseId": "search",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 163746,
+    "inputTokens": 155099,
+    "outputTokens": 7449,
+    "costUsd": 0.0063067
+   },
+   "right": {
+    "success": true,
+    "durationMs": 150626,
+    "inputTokens": 164385,
+    "outputTokens": 6870,
+    "costUsd": 0.005818449999999999
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 199858,
+    "inputTokens": 218471,
+    "outputTokens": 9855,
+    "costUsd": 0.00787098
+   },
+   "right": {
+    "success": true,
+    "durationMs": 149088,
+    "inputTokens": 154875,
+    "outputTokens": 6913,
+    "costUsd": 0.005676329999999999
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 266872,
+    "inputTokens": 200330,
+    "outputTokens": 12850,
+    "costUsd": 0.00916378
+   },
+   "right": {
+    "success": true,
+    "durationMs": 215218,
+    "inputTokens": 192983,
+    "outputTokens": 11215,
+    "costUsd": 0.0086263
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 159836,
+    "inputTokens": 143370,
+    "outputTokens": 7076,
+    "costUsd": 0.005999679999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 183943,
+    "inputTokens": 139961,
+    "outputTokens": 10778,
+    "costUsd": 0.0079546
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 13589,
+    "inputTokens": 8612,
+    "outputTokens": 197,
+    "costUsd": 0.00016462
+   },
+   "right": {
+    "success": false,
+    "durationMs": 12965,
+    "inputTokens": 9877,
+    "outputTokens": 335,
+    "costUsd": 0.00048803
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 95,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 84,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 196812,
+    "inputTokens": 155129,
+    "outputTokens": 10433,
+    "costUsd": 0.007847980000000001
+   },
+   "right": {
+    "success": true,
+    "durationMs": 230725,
+    "inputTokens": 171257,
+    "outputTokens": 14647,
+    "costUsd": 0.01030077
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 1164,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": true,
+    "durationMs": 137311,
+    "inputTokens": 47429,
+    "outputTokens": 10794,
+    "costUsd": 0.00650728
+   }
+  },
+  {
+   "caseId": "search",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 188584,
+    "inputTokens": 213913,
+    "outputTokens": 8262,
+    "costUsd": 0.00713137
+   },
+   "right": {
+    "success": true,
+    "durationMs": 171065,
+    "inputTokens": 198094,
+    "outputTokens": 8601,
+    "costUsd": 0.007382779999999999
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 160574,
+    "inputTokens": 126143,
+    "outputTokens": 6718,
+    "costUsd": 0.00559704
+   },
+   "right": {
+    "success": true,
+    "durationMs": 173841,
+    "inputTokens": 183623,
+    "outputTokens": 8648,
+    "costUsd": 0.0072795
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 185956,
+    "inputTokens": 188588,
+    "outputTokens": 8736,
+    "costUsd": 0.00727027
+   },
+   "right": {
+    "success": true,
+    "durationMs": 186203,
+    "inputTokens": 206615,
+    "outputTokens": 9809,
+    "costUsd": 0.0076304
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 149347,
+    "inputTokens": 107871,
+    "outputTokens": 6614,
+    "costUsd": 0.0050253400000000005
+   },
+   "right": {
+    "success": true,
+    "durationMs": 167714,
+    "inputTokens": 137900,
+    "outputTokens": 7870,
+    "costUsd": 0.00647703
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 14093,
+    "inputTokens": 10591,
+    "outputTokens": 554,
+    "costUsd": 0.00085947
+   },
+   "right": {
+    "success": false,
+    "durationMs": 11501,
+    "inputTokens": 8612,
+    "outputTokens": 199,
+    "costUsd": 0.000286
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 200,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 98,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 181921,
+    "inputTokens": 147095,
+    "outputTokens": 7869,
+    "costUsd": 0.006225179999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 181456,
+    "inputTokens": 156915,
+    "outputTokens": 10266,
+    "costUsd": 0.007440240000000001
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 1450,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": true,
+    "durationMs": 143524,
+    "inputTokens": 42880,
+    "outputTokens": 10676,
+    "costUsd": 0.00629614
+   }
+  }
+ ]
+}

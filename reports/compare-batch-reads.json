@@ -1,0 +1,450 @@
+{
+ "count": 24,
+ "cases": 8,
+ "wins": 0,
+ "regressions": 0,
+ "delta": 0,
+ "interval95": [
+  0,
+  0
+ ],
+ "seed": 20261225,
+ "leftSuccesses": 15,
+ "rightSuccesses": 15,
+ "leftConfigHash": "ad0ae69aca2fb009",
+ "rightConfigHash": "4e6aecbbf9b391d3",
+ "pairs": [
+  {
+   "caseId": "search",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 158118,
+    "inputTokens": 247461,
+    "outputTokens": 7734,
+    "costUsd": 0.007622209999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 215124,
+    "inputTokens": 123978,
+    "outputTokens": 11684,
+    "costUsd": 0.00881976
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 171936,
+    "inputTokens": 169495,
+    "outputTokens": 10042,
+    "costUsd": 0.007683270000000001
+   },
+   "right": {
+    "success": true,
+    "durationMs": 149826,
+    "inputTokens": 117244,
+    "outputTokens": 6272,
+    "costUsd": 0.00545907
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 177012,
+    "inputTokens": 168126,
+    "outputTokens": 9561,
+    "costUsd": 0.00769454
+   },
+   "right": {
+    "success": true,
+    "durationMs": 228433,
+    "inputTokens": 179959,
+    "outputTokens": 13084,
+    "costUsd": 0.009812030000000001
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 171809,
+    "inputTokens": 212039,
+    "outputTokens": 9588,
+    "costUsd": 0.00829562
+   },
+   "right": {
+    "success": true,
+    "durationMs": 163510,
+    "inputTokens": 136076,
+    "outputTokens": 9248,
+    "costUsd": 0.00741634
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 10557,
+    "inputTokens": 8445,
+    "outputTokens": 184,
+    "costUsd": 0.00025876
+   },
+   "right": {
+    "success": false,
+    "durationMs": 11119,
+    "inputTokens": 10607,
+    "outputTokens": 386,
+    "costUsd": 0.00078075
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 163,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 210,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 0,
+   "left": {
+    "success": true,
+    "durationMs": 206197,
+    "inputTokens": 228477,
+    "outputTokens": 12687,
+    "costUsd": 0.00979884
+   },
+   "right": {
+    "success": true,
+    "durationMs": 178857,
+    "inputTokens": 119270,
+    "outputTokens": 9566,
+    "costUsd": 0.00737364
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 0,
+   "left": {
+    "success": false,
+    "durationMs": 1153,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 1299,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "search",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 163746,
+    "inputTokens": 155099,
+    "outputTokens": 7449,
+    "costUsd": 0.0063067
+   },
+   "right": {
+    "success": true,
+    "durationMs": 147950,
+    "inputTokens": 144854,
+    "outputTokens": 7639,
+    "costUsd": 0.00662862
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 199858,
+    "inputTokens": 218471,
+    "outputTokens": 9855,
+    "costUsd": 0.00787098
+   },
+   "right": {
+    "success": true,
+    "durationMs": 146483,
+    "inputTokens": 155655,
+    "outputTokens": 7364,
+    "costUsd": 0.00625736
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 266872,
+    "inputTokens": 200330,
+    "outputTokens": 12850,
+    "costUsd": 0.00916378
+   },
+   "right": {
+    "success": true,
+    "durationMs": 138840,
+    "inputTokens": 134749,
+    "outputTokens": 7250,
+    "costUsd": 0.006283
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 159836,
+    "inputTokens": 143370,
+    "outputTokens": 7076,
+    "costUsd": 0.005999679999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 130251,
+    "inputTokens": 106289,
+    "outputTokens": 6186,
+    "costUsd": 0.00538267
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 13589,
+    "inputTokens": 8612,
+    "outputTokens": 197,
+    "costUsd": 0.00016462
+   },
+   "right": {
+    "success": false,
+    "durationMs": 13185,
+    "inputTokens": 10639,
+    "outputTokens": 343,
+    "costUsd": 0.00044783999999999997
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 95,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 116,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 1,
+   "left": {
+    "success": true,
+    "durationMs": 196812,
+    "inputTokens": 155129,
+    "outputTokens": 10433,
+    "costUsd": 0.007847980000000001
+   },
+   "right": {
+    "success": true,
+    "durationMs": 166770,
+    "inputTokens": 98002,
+    "outputTokens": 9711,
+    "costUsd": 0.00702857
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 1,
+   "left": {
+    "success": false,
+    "durationMs": 1164,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 1192,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "search",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 188584,
+    "inputTokens": 213913,
+    "outputTokens": 8262,
+    "costUsd": 0.00713137
+   },
+   "right": {
+    "success": true,
+    "durationMs": 158439,
+    "inputTokens": 120313,
+    "outputTokens": 8708,
+    "costUsd": 0.006725700000000001
+   }
+  },
+  {
+   "caseId": "search-repeat",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 160574,
+    "inputTokens": 126143,
+    "outputTokens": 6718,
+    "costUsd": 0.00559704
+   },
+   "right": {
+    "success": true,
+    "durationMs": 139684,
+    "inputTokens": 137469,
+    "outputTokens": 6579,
+    "costUsd": 0.00609164
+   }
+  },
+  {
+   "caseId": "cart",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 185956,
+    "inputTokens": 188588,
+    "outputTokens": 8736,
+    "costUsd": 0.00727027
+   },
+   "right": {
+    "success": true,
+    "durationMs": 123866,
+    "inputTokens": 142002,
+    "outputTokens": 5365,
+    "costUsd": 0.0051045299999999995
+   }
+  },
+  {
+   "caseId": "checkout",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 149347,
+    "inputTokens": 107871,
+    "outputTokens": 6614,
+    "costUsd": 0.0050253400000000005
+   },
+   "right": {
+    "success": true,
+    "durationMs": 156660,
+    "inputTokens": 134124,
+    "outputTokens": 9260,
+    "costUsd": 0.007398590000000001
+   }
+  },
+  {
+   "caseId": "budget",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 14093,
+    "inputTokens": 10591,
+    "outputTokens": 554,
+    "costUsd": 0.00085947
+   },
+   "right": {
+    "success": false,
+    "durationMs": 15216,
+    "inputTokens": 10653,
+    "outputTokens": 560,
+    "costUsd": 0.0006741
+   }
+  },
+  {
+   "caseId": "source-unavailable",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 200,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 142,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  },
+  {
+   "caseId": "checkout-scrubbed",
+   "repeat": 2,
+   "left": {
+    "success": true,
+    "durationMs": 181921,
+    "inputTokens": 147095,
+    "outputTokens": 7869,
+    "costUsd": 0.006225179999999999
+   },
+   "right": {
+    "success": true,
+    "durationMs": 185501,
+    "inputTokens": 175875,
+    "outputTokens": 9934,
+    "costUsd": 0.00791533
+   }
+  },
+  {
+   "caseId": "insufficient-data",
+   "repeat": 2,
+   "left": {
+    "success": false,
+    "durationMs": 1450,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   },
+   "right": {
+    "success": false,
+    "durationMs": 1174,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "costUsd": 0
+   }
+  }
+ ]
+}

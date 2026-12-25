@@ -125,7 +125,9 @@ make run INPUT=var/run-input.json ARGS="--phase ci"
 make eval ARGS="labels"                       # разметка: целевые запросы падают на исходных версиях
 make eval ARGS="graders --out reports/graders.md"   # таблица принятия грейдера
 make eval ARGS="suite --config evals/configs/baseline.json --split dev --repeats 3 --out var/evals/baseline.json"
+make eval ARGS="suite --config evals/configs/unrouted-investigation.json --split dev --repeats 3 --out var/evals/candidate.json"
 make eval ARGS="compare var/evals/baseline.json var/evals/candidate.json"
+make eval ARGS="calibration --config evals/configs/baseline.json --out reports/judge-rows.json"   # судья на наборе с ручными метками
 make eval ARGS="judge var/runs/<запись>.json --config evals/configs/baseline.json"
 make eval ARGS="calibrate examples/calibration-input.json"
 ```
@@ -143,6 +145,31 @@ make eval ARGS="calibrate examples/calibration-input.json"
 файлы кандидата на чистую копию исходной версии и сверяет ответы приложения с
 ожиданиями из разметки. Операции `grade`, `suite`, `compare`, `judge` и `calibrate`
 доступны и через `POST /check`.
+
+### Результаты
+
+| Версия | Конфигурация | Успешных попыток на части `dev` |
+| --- | --- | --- |
+| Базовая | `evals/configs/baseline.json` | 15 из 24 |
+| Эксперимент 1: правило о вызовах инструментов одним ответом | `evals/configs/batch-reads.json` | 15 из 24 |
+| Эксперимент 2: расследование события без маршрута, итоговая версия | `evals/configs/unrouted-investigation.json` | 18 из 24 |
+
+Итоговая версия на отложенной части (`holdout`, один проход, 3 случая по 3 повтора): 8 успешных попыток из 9.
+
+Отчёты:
+
+- `reports/final.md`: гипотезы, версии, сравнения, итоговая проверка, нерешённые случаи.
+- `reports/baseline.md`: локальный и живой проходы базовой версии.
+- `reports/suite-baseline.md`: базовый прогон корпуса по случаям.
+- `reports/graders.md`: таблица принятия грейдера на правильных и испорченных результатах.
+- `reports/judge.md`: сравнение вердиктов модельного судьи с ручными метками.
+- `reports/suites/` и `reports/compare-*.json`: сокращённые отчёты раннера и сравнения.
+
+Живой проход базовой версии до PR:
+
+- issue: https://github.com/asakasinsky/incident-lab/issues/4
+- PR: https://github.com/asakasinsky/incident-lab/pull/5
+- CI: https://github.com/asakasinsky/incident-lab/actions/runs/51752414125/job/159988132330
 
 ## Модель
 
@@ -168,6 +195,8 @@ docker run --rm -p 8080:8080 incident-agent
 ## Лимиты и границы защиты
 
 Лимиты задаются в `config` входа. По умолчанию этап получает 25 обращений к модели, 50 вызовов инструментов и 600 секунд, весь проход получает 40 обращений к модели, ответ инструмента ограничен 26000 байтами.
+
+Поле `config.system` заменяет системный текст агента. Флаг `config.investigateUnrouted` меняет обработку события без известного маршрута: агент проводит расследование без исправления и останавливается с `NEEDS_CONTEXT`, когда отчёт содержит `decision=needs_context`. Без флага такое событие даёт `UNSUPPORTED_ROUTE` до обращения к модели.
 
 Инструменты агента:
 
