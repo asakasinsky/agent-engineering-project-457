@@ -209,8 +209,11 @@ export async function runWorkflow(raw: unknown): Promise<RunResult> {
       if (!repository.files && workspace.baseSha !== event.release)
         return { stop: "SOURCE_REF_MISMATCH" };
       const context = { workspace, event, config };
-      if (phase === "repair") {
-        if (!ROUTES.includes(route)) return { stop: "UNSUPPORTED_ROUTE" };
+      // Событие без известного маршрута нельзя воспроизвести: по флагу агент расследует его без исправления.
+      const routed = ROUTES.includes(route);
+      if (phase === "repair" && !routed && !config.investigateUnrouted)
+        return { stop: "UNSUPPORTED_ROUTE" };
+      if (phase === "repair" && routed) {
         await prepareApp(workspace);
         result.baseline = await verifyApp(context);
         if (result.baseline.targetPassed) return { stop: "ALREADY_FIXED" };
@@ -224,6 +227,7 @@ export async function runWorkflow(raw: unknown): Promise<RunResult> {
         return { stop: investigation.stop };
       const cause = investigation.report;
       if (cause.decision === "needs_context") return { stop: "NEEDS_CONTEXT" };
+      if (phase === "repair" && !routed) return { stop: "UNSUPPORTED_ROUTE" };
 
       if (github) {
         const text = issueBody({

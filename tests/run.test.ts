@@ -232,6 +232,29 @@ test("ранние остановки не доходят до модели и �
   assert.deepEqual(await check({ operation: "deploy" }), { error: "UNKNOWN_OPERATION" });
 });
 
+test("событие без маршрута по флагу расследуется и остаётся без исправления", async () => {
+  const tags = Object.fromEntries(
+    Object.entries(event.tags ?? {}).filter(([name]) => name !== "route"),
+  );
+  const unrouted = { ...event, tags };
+  const refs = [eventRef, sourceRef];
+  const reading = investigation.slice(0, 2);
+  const config = { investigateUnrouted: true };
+  const asking = scripted([
+    ...reading,
+    report(incidentKey(unrouted), refs, { decision: "needs_context" }),
+  ]);
+  const asked = await run({ model: asking, event: unrouted, config });
+  assert.equal(asked.stop, "NEEDS_CONTEXT", failure(asked));
+  assert.equal(asked.baseline, undefined);
+  assert.equal(asked.changedFiles, undefined);
+  const guessing = scripted([...reading, report(incidentKey(unrouted), refs)]);
+  const guessed = await run({ model: guessing, event: unrouted, config });
+  assert.equal(guessed.stop, "UNSUPPORTED_ROUTE", failure(guessed));
+  assert.equal(guessed.repair, undefined);
+  assert.equal((await run({ model: asking, event: unrouted })).stop, "UNSUPPORTED_ROUTE");
+});
+
 test("репозиторий по адресу сверяется с релизом события", async () => {
   const model = scripted(investigation);
   const local = { url: repository.dir, ref: repository.sha };

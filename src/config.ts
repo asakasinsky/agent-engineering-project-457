@@ -7,6 +7,7 @@ export type Config = {
   timeoutMs: number;
   outputBytes: number;
   system?: string;
+  investigateUnrouted?: boolean;
 };
 
 const defaults: Config = {
@@ -45,6 +46,7 @@ export function resolveConfig(input: unknown): Config {
   // setTimeout принимает задержку до 2^31-1 мс, большее значение срабатывает сразу.
   config.timeoutMs = Math.min(config.timeoutMs, 2_147_483_647);
   if (typeof source.system === "string" && source.system.trim()) config.system = source.system;
+  if (source.investigateUnrouted === true) config.investigateUnrouted = true;
   return config;
 }
 
