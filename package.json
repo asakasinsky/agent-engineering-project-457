@@ -1,0 +1,29 @@
+{
+  "name": "incident-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "workflow": "node --env-file-if-exists=.env src/cli.ts",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "pnpm typecheck && oxlint . && oxfmt --check .",
+    "format": "oxfmt ."
+  },
+  "dependencies": {
+    "@openai/agents": "0.22.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@hexlet/agent-engineering-incident-agent-server": "1.0.0",
+    "@types/node": "26.6.6",
+    "oxfmt": "0.76.0",
+    "oxlint": "1.91.0",
+    "typescript": "7.0.2"
+  }
+}
