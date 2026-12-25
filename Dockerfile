@@ -5,10 +5,12 @@ RUN apt-get update \
   && npm install --global pnpm@12.11.2
 ENV APP_PNPM_STORE=/opt/incident-pnpm-store HOST=0.0.0.0 PORT=8080
 
-# Зависимости приложения incident-lab ложатся в хранилище: рабочие копии ставят их без сети.
-WORKDIR /opt/incident-lab
-COPY vendor/incident-lab/package.json vendor/incident-lab/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --ignore-scripts --store-dir "$APP_PNPM_STORE"
+# Зависимости каждой известной версии incident-lab ложатся в хранилище: рабочие копии ставят их без сети.
+COPY vendor/seeds/ /opt/incident-seeds/
+COPY vendor/incident-lab/package.json vendor/incident-lab/pnpm-lock.yaml /opt/incident-seeds/template/
+RUN for seed in /opt/incident-seeds/*/; do \
+    (cd "$seed" && pnpm install --frozen-lockfile --ignore-scripts --store-dir "$APP_PNPM_STORE") || exit 1; \
+  done
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./

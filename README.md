@@ -171,7 +171,7 @@ make lint
 pnpm exec agent-engineering-incident-agent-server start --repo ../incident-lab
 ```
 
-Каталог `vendor/incident-lab` содержит копию шаблона приложения (лицензия MIT, файл `LICENSE` внутри). Файлы `package.json` и `pnpm-lock.yaml` из неё наполняют хранилище пакетов в образе. После обновления зависимостей приложения обновите эту копию.
+Каталог `vendor/incident-lab` содержит копию шаблона приложения (лицензия MIT, файл `LICENSE` внутри). Хранилище пакетов в образе наполняют её `package.json` и `pnpm-lock.yaml` и такие же пары файлов из `vendor/seeds/`: первая версия шаблона (коммит `c8c1510`) и копия приложения с SHA `ab737aa`. После обновления зависимостей приложения добавьте новую пару в `vendor/seeds/`.
 
 ---
 
