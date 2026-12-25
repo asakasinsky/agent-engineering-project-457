@@ -14,6 +14,8 @@
 - URL: https://github.com/asakasinsky/agent-engineering-project-453
 - SHA: `48d6c0f732b3c396f4c9b0b5a4566e4c5a8f3ad5`
 
+Базовая версия до изменений агента, разметки и грейдеров: коммит переноса `b2f16153774562b4388ef33f14b962a1757f8531`. Команда `git checkout b2f1615` восстанавливает её. Локальный и живой проходы базовой версии со ссылками на issue, PR и CI описаны в `reports/baseline.md`.
+
 Перенесены исходники, тесты, зависимости, файлы сборки и CI. Контракт первого проекта лежит в `docs/incident-agent-contract.md`, контракт этого проекта в `docs/contracts.md`. Отчёт о настоящем проходе первого проекта остался в исходном репозитории: [reports/final.md](https://github.com/asakasinsky/agent-engineering-project-453/blob/48d6c0f732b3c396f4c9b0b5a4566e4c5a8f3ad5/reports/final.md).
 
 ## Стек

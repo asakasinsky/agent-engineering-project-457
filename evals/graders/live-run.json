@@ -1,0 +1,635 @@
+{
+ "mode": "live",
+ "model": "deepseek-v4.1-flash",
+ "incidentKey": "49f826090fbbb527d9218cc6",
+ "stop": "PR_OPENED",
+ "durationMs": 221252,
+ "configHash": "b65afdca7e7aad3a",
+ "inputHash": "01f94dfd4b76d606",
+ "toolsHash": "6173b7817b692704",
+ "baseSha": "ab737aa6cbdadb8c180965a906afe8339d780a74",
+ "baseline": {
+  "passed": false,
+  "targetPassed": false,
+  "controlsPassed": true,
+  "release": "ab737aa6cbdadb8c180965a906afe8339d780a74",
+  "runId": "verify-36217e4a",
+  "errors": 3,
+  "successes": 0,
+  "checks": [
+   {
+    "name": "control:catalog",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "control:cart",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "control:coupon",
+    "status": 201,
+    "passed": true
+   },
+   {
+    "name": "target:search:0",
+    "status": 500,
+    "passed": false
+   },
+   {
+    "name": "target:search:1",
+    "status": 500,
+    "passed": false
+   },
+   {
+    "name": "target:search:2",
+    "status": 500,
+    "passed": false
+   }
+  ]
+ },
+ "investigation": {
+  "stop": "COMPLETE",
+  "report": {
+   "incidentKey": "49f826090fbbb527d9218cc6",
+   "title": "GET /api/search падает с 500: клиент передаёт параметр query, а обработчик требует q",
+   "facts": [
+    {
+     "claim": "Событие ошибки: Error \"Missing required search parameter q\" на маршруте /api/search (transaction \"GET /api/search\"), release ab737aa6cbdadb8c180965a906afe8339d780a74, механизм handled=true.",
+     "refs": [
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ]
+    },
+    {
+     "claim": "В запросе события query_string = \"query=%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0\" (то есть передан параметр query=Книга), других параметров в URL нет.",
+     "refs": [
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ]
+    },
+    {
+     "claim": "Стек указывает: server.ts:78 вызывает searchProducts(url.searchParams), исключение выброшено в search.ts:5 (searchProducts).",
+     "refs": [
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ]
+    },
+    {
+     "claim": "searchProducts читает только параметр \"q\": const query = params.get(\"q\"); и при query === null бросает new Error(\"Missing required search parameter q\").",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886"
+     ]
+    },
+    {
+     "claim": "Обработчик маршрута: else if (request.method === \"GET\" && url.pathname === \"/api/search\") { json(response, 200, { products: searchProducts(url.searchParams) }); } — параметры пробрасываются в searchProducts без преобразования.",
+     "refs": [
+      "source:src/server.ts:1-80:294a6b3afd5b"
+     ]
+    },
+    {
+     "claim": "Клиентская функция searchUrl возвращает `/api/search?query=${encodeURIComponent(term)}` — то есть имя параметра query.",
+     "refs": [
+      "source:public/api.js:1-80:59329ab65ef6"
+     ]
+    },
+    {
+     "claim": "Форма поиска в UI вызывает request(searchUrl(new FormData(event.target).get(\"term\"))), то есть путь клиента идёт через searchUrl.",
+     "refs": [
+      "source:public/app.js:1-80:c8b219394984"
+     ]
+    },
+    {
+     "claim": "Тест \"searches available catalog products using the server contract\" обращается к /api/search?q=книга и ожидает 200, что закрепляет серверный контракт именно с параметром q.",
+     "refs": [
+      "source:tests/application.test.ts:81-160:758fe9fe0ef6"
+     ]
+    },
+    {
+     "claim": "Исключение перехватывается в catch: Sentry.captureException(error), затем json(response, 500, { error: \"Операция не выполнена\", eventId, requestId }) — именно поэтому поиск с параметром query получает 500.",
+     "refs": [
+      "source:src/server.ts:81-160:46948067746b",
+      "source:src/server.ts:1-80:294a6b3afd5b"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "claim": "Причина инцидента — расхождение контракта между клиентом (public/api.js, параметр query) и сервером (src/search.ts, параметр q): любой поиск из интерфейса завершается ошибкой, а не только отдельный ручной запрос.",
+     "refs": [
+      "source:public/api.js:1-80:59329ab65ef6",
+      "source:src/search.ts:1-80:b53e2dc96886",
+      "source:public/app.js:1-80:c8b219394984",
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ],
+     "check": "Проверить: отправить GET /api/search?query=Книга (ожидается 500 и событие с тем же текстом) и GET /api/search?q=Книга (ожидается 200) на ревизии ab737aa6; при подтверждении исправить имя параметра в public/api.js на q либо принимать оба имени в searchProducts."
+    },
+    {
+     "claim": "Помимо отсутствия параметра, случай с пустой строкой q= также не обрабатывается валидацией и даст 200 с полным списком товаров — вторичная проблема контракта, не связанная с данным событием.",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886"
+     ],
+     "check": "Вызвать GET /api/search?q= и убедиться в ответе 200; при необходимости добавить проверку пустого значения."
+    }
+   ],
+   "questions": [
+    "Есть ли ещё вызовы /api/search вне public/api.js (внешние потребители, мобильный клиент, скрипты), которые тоже используют параметр query и требуют обратной совместимости?",
+    "Нужно ли исправлять только клиент (public/api.js → q) или дополнительно поддержать алиас query в searchProducts ради существующих потребителей?",
+    "Ожидаемый контракт API должен быть 400 (bad request) вместо 500 при отсутствии обязательного параметра q? Сейчас отсутствие параметра приводит к 500 и записи в Sentry."
+   ],
+   "action": "Исправить public/api.js:1 — формировать URL как `/api/search?q=${encodeURIComponent(term)}` (при необходимости дополнительно принимать алиас query в src/search.ts), затем перепроверить GET /api/search?q=... и прогон тестов.",
+   "decision": "repair"
+  },
+  "validationErrors": [],
+  "evidence": [
+   {
+    "id": "event:b2050552e6544d33aedd9a9e8bacffd4",
+    "kind": "event"
+   },
+   {
+    "id": "source:src/search.ts:1-80:b53e2dc96886",
+    "kind": "source"
+   },
+   {
+    "id": "source:src/server.ts:1-80:294a6b3afd5b",
+    "kind": "source"
+   },
+   {
+    "id": "source:public/api.js:1-80:59329ab65ef6",
+    "kind": "source"
+   },
+   {
+    "id": "source:public/app.js:1-80:c8b219394984",
+    "kind": "source"
+   },
+   {
+    "id": "source:tests/application.test.ts:1-80:d60b278dacc1",
+    "kind": "source"
+   },
+   {
+    "id": "source:tests/application.test.ts:81-160:758fe9fe0ef6",
+    "kind": "source"
+   },
+   {
+    "id": "source:src/server.ts:81-160:46948067746b",
+    "kind": "source"
+   }
+  ],
+  "trace": [
+   {
+    "name": "read_event",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "list_files",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/search.ts"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/server.ts"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "public/api.js"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "public/app.js"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/application.test.ts"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/application.test.ts",
+     "from": 80,
+     "to": 160
+    },
+    "ok": false,
+    "error": "LINE_LIMIT"
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/server.ts",
+     "from": 80,
+     "to": 160
+    },
+    "ok": false,
+    "error": "LINE_LIMIT"
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/application.test.ts",
+     "from": 81,
+     "to": 160
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/server.ts",
+     "from": 81,
+     "to": 160
+    },
+    "ok": true
+   }
+  ],
+  "calls": 11,
+  "turns": 6,
+  "inputTokens": 31992,
+  "outputTokens": 2176,
+  "costUsd": 0.0020084400000000002,
+  "toolsHash": "93f6ef9d88c43b1e",
+  "durationMs": 33000
+ },
+ "publication": {
+  "issueUrl": "https://github.com/asakasinsky/incident-lab/issues/4",
+  "issueNumber": 4,
+  "prUrl": "https://github.com/asakasinsky/incident-lab/pull/5",
+  "prNumber": 5,
+  "branch": "incident/49f826090fbbb527d9218cc6",
+  "commitSha": "1cfc81ea2f1045ff7840a9fe24186dfc26c45f28",
+  "treeSha": "a6198a212c68ebfbf0dcdfd7ce486f3e51cfc14a",
+  "ciStatus": "success",
+  "ciUrl": "https://github.com/asakasinsky/incident-lab/actions/runs/51752414125/job/159988132330"
+ },
+ "baselineChecks": {
+  "passed": true,
+  "output": "make test: ok"
+ },
+ "repair": {
+  "stop": "COMPLETE",
+  "report": {
+   "incidentKey": "49f826090fbbb527d9218cc6",
+   "title": "Исправить имя параметра поиска в клиентском searchUrl",
+   "facts": [
+    {
+     "claim": "Событие ошибки: Error \"Missing required search parameter q\", transaction \"GET /api/search\", release ab737aa6cbdadb8c180965a906afe8339d780a74, query_string = \"query=%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0\"; стек: server.ts:78 → search.ts:5.",
+     "refs": [
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ]
+    },
+    {
+     "claim": "Серверный контракт поиска: searchProducts читает params.get(\"q\") и бросает ошибку при query === null.",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886"
+     ]
+    },
+    {
+     "claim": "До исправления клиентская функция searchUrl возвращала `/api/search?query=${encodeURIComponent(term)}`, а форма поиска вызывает request(searchUrl(...)), то есть весь поиск из UI шёл с параметром query.",
+     "refs": [
+      "source:public/api.js:1-80:59329ab65ef6",
+      "source:public/app.js:1-80:c8b219394984"
+     ]
+    },
+    {
+     "claim": "Исключение в обработчике /api/search перехватывается catch: Sentry.captureException и ответ 500, поэтому запрос с параметром query получал 500.",
+     "refs": [
+      "source:src/server.ts:81-160:46948067746b",
+      "event:b2050552e6544d33aedd9a9e8bacffd4"
+     ]
+    },
+    {
+     "claim": "Добавлен регрессионный тест tests/search-client-contract.test.ts: он поднимает сервер тем же способом, что и tests/application.test.ts (spawn node src/server.ts, PORT=0), запрашивает `${base}${searchUrl(\"Книга\")}` и сверяет тело ответа с [{id:1,name:\"Книга об архитектуре\",price:240000,active:1}] (состав товаров подтверждён src/store.ts).",
+     "refs": [
+      "source:tests/search-client-contract.test.ts:56-70:6bb4b527f440",
+      "source:src/store.ts:1-80:ac278a800053",
+      "source:tests/application.test.ts:1-80:d60b278dacc1"
+     ]
+    },
+    {
+     "claim": "До исправления новый тест падал на проверке поведения: expected 500 to be 200; значит проверялось именно поведение, а не импорт.",
+     "refs": [
+      "source:tests/search-client-contract.test.ts:56-70:6bb4b527f440"
+     ]
+    },
+    {
+     "claim": "Изменение: в public/api.js searchUrl теперь формирует `/api/search?q=${encodeURIComponent(term)}`; серверный код не менялся.",
+     "refs": [
+      "source:public/api.js:1-80:39415b01a856"
+     ]
+    },
+    {
+     "claim": "После изменения run_checks вернул passed=true (make test: ok, make lint: ok), а verify_app вернул passed=true: target:search:0..2 со статусом 200, контрольные запросы control:catalog 200, control:cart 200, control:coupon 201, errors=0.",
+     "refs": [
+      "verification:verify-30e73c52"
+     ]
+    }
+   ],
+   "hypotheses": [
+    {
+     "claim": "Внешние потребители, вызывающие /api/search?query=... (скрипты, мобильный клиент, закладки), после изменения всё ещё получат 500, так как searchProducts принимает только q.",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886",
+      "source:public/api.js:1-80:39415b01a856"
+     ],
+     "check": "Поиск по репозиторию строки \"/api/search\" вне public/ и tests/; при наличии внешних вызовов прогнать GET /api/search?query=Книга через verify_app или ручной curl и решить, нужен ли алиас query."
+    },
+    {
+     "claim": "Отсутствие обязательного параметра поиска (или пустое значение) по-прежнему обрабатывается как исключение с ответом 500 и записью в Sentry, а не как 400; это отдельная проблема контракта, не связанная с данным инцидентом.",
+     "refs": [
+      "source:src/search.ts:1-80:b53e2dc96886",
+      "source:src/server.ts:81-160:46948067746b"
+     ],
+     "check": "Запросить GET /api/search без параметров и GET /api/search?q= на поднятом приложении и убедиться в статусах 500/200; при необходимости ввести явную валидацию с кодом 400."
+    },
+    {
+     "claim": "Серверный контракт с параметром q закреплён существующим тестом \"searches available catalog products using the server contract\", поэтому исправление клиента, а не сервера, сохраняет совместимость с этим тестом и с контрольными запросами.",
+     "refs": [
+      "source:tests/application.test.ts:81-160:758fe9fe0ef6",
+      "verification:verify-30e73c52"
+     ],
+     "check": "Перечитать diff public/api.js на ревью и убедиться, что src/search.ts и tests/application.test.ts остались без изменений."
+    }
+   ],
+   "questions": [
+    "Есть ли внешние потребители /api/search с параметром query, которым нужна обратная совместимость (алиас query в searchProducts)?",
+    "Ожидаемый контракт API — 400 вместо 500 при отсутствии обязательного параметра q?",
+    "Не закэширована ли старая версия public/api.js у клиентов (Cache-Control/версионирование), из-за чего часть браузеров продолжит слать query?"
+   ],
+   "action": "На ревью проверить: diff public/api.js (query → q, единственная изменённая строка продукта), отсутствие правок src/search.ts и tests/application.test.ts, новый тест tests/search-client-contract.test.ts (запрос строится через searchUrl, сверяется тело ответа) и результаты run_checks/verify_app; отдельно решить, нужны ли алиас query и ответ 400 на пустой параметр.",
+   "decision": "repair"
+  },
+  "validationErrors": [],
+  "evidence": [
+   {
+    "id": "source:tests/application.test.ts:1-80:d60b278dacc1",
+    "kind": "source"
+   },
+   {
+    "id": "source:tests/application.test.ts:81-160:758fe9fe0ef6",
+    "kind": "source"
+   },
+   {
+    "id": "source:src/search.ts:1-80:b53e2dc96886",
+    "kind": "source"
+   },
+   {
+    "id": "source:public/api.js:1-80:59329ab65ef6",
+    "kind": "source"
+   },
+   {
+    "id": "source:public/app.js:1-80:c8b219394984",
+    "kind": "source"
+   },
+   {
+    "id": "source:src/server.ts:60-110:38154fb048c9",
+    "kind": "source"
+   },
+   {
+    "id": "source:tsconfig.json:1-80:5ca3f4b3a5a4",
+    "kind": "source"
+   },
+   {
+    "id": "source:package.json:1-80:20c045bb65d4",
+    "kind": "source"
+   },
+   {
+    "id": "source:src/store.ts:1-80:ac278a800053",
+    "kind": "source"
+   },
+   {
+    "id": "verification:verify-30e73c52",
+    "kind": "verification"
+   },
+   {
+    "id": "event:b2050552e6544d33aedd9a9e8bacffd4",
+    "kind": "event"
+   },
+   {
+    "id": "source:public/api.js:1-80:39415b01a856",
+    "kind": "source"
+   },
+   {
+    "id": "source:tests/search-client-contract.test.ts:56-70:6bb4b527f440",
+    "kind": "source"
+   }
+  ],
+  "trace": [
+   {
+    "name": "list_files",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/application.test.ts",
+     "from": 1,
+     "to": 80
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/application.test.ts",
+     "from": 81,
+     "to": 160
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/search.ts"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "public/api.js"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "public/app.js"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/server.ts",
+     "from": 60,
+     "to": 110
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tsconfig.json"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "package.json"
+    },
+    "ok": true
+   },
+   {
+    "name": "write_file",
+    "args": {
+     "path": "tests/search-client-contract.test.ts",
+     "content": "import { afterAll, beforeAll, describe, expect, test } from \"vitest\";\nimport { spawn, type ChildProcess } from \"node:child_process\";\nimport { mkdtemp, rm } from \"node:fs/promises\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nimport { once } from \"node:events\";\nimport { search…"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "src/store.ts"
+    },
+    "ok": true
+   },
+   {
+    "name": "write_file",
+    "args": {
+     "path": "tests/search-client-contract.test.ts",
+     "content": "import { afterAll, beforeAll, describe, expect, test } from \"vitest\";\nimport { spawn, type ChildProcess } from \"node:child_process\";\nimport { mkdtemp, rm } from \"node:fs/promises\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nimport { once } from \"node:events\";\nimport { search…"
+    },
+    "ok": true
+   },
+   {
+    "name": "run_checks",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "write_file",
+    "args": {
+     "path": "public/api.js",
+     "content": "export function searchUrl(term) {\n  return `/api/search?q=${encodeURIComponent(term)}`;\n}\n"
+    },
+    "ok": true
+   },
+   {
+    "name": "run_checks",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "verify_app",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "read_event",
+    "args": {},
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "public/api.js"
+    },
+    "ok": true
+   },
+   {
+    "name": "read_file",
+    "args": {
+     "path": "tests/search-client-contract.test.ts",
+     "from": 56,
+     "to": 70
+    },
+    "ok": true
+   }
+  ],
+  "calls": 19,
+  "turns": 14,
+  "inputTokens": 118689,
+  "outputTokens": 4416,
+  "costUsd": 0.00398895,
+  "toolsHash": "6173b7817b692704",
+  "durationMs": 78617
+ },
+ "changedFiles": {
+  "public/api.js": "export function searchUrl(term) {\n  return `/api/search?q=${encodeURIComponent(term)}`;\n}\n",
+  "tests/search-client-contract.test.ts": "import { afterAll, beforeAll, describe, expect, test } from \"vitest\";\nimport { spawn, type ChildProcess } from \"node:child_process\";\nimport { mkdtemp, rm } from \"node:fs/promises\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nimport { once } from \"node:events\";\nimport { searchUrl } from \"../public/api.js\";\n\nlet child: ChildProcess;\nlet dir: string;\nlet base: string;\nlet logs = \"\";\n\nbeforeAll(async () => {\n  dir = await mkdtemp(join(tmpdir(), \"incident-lab-search-test-\"));\n  child = spawn(process.execPath, [\"src/server.ts\"], {\n    env: {\n      ...process.env,\n      DATA_DIR: dir,\n      PORT: \"0\",\n      HOST: \"127.0.0.1\",\n      RELEASE: \"test-sha\",\n      RUN_ID: \"test-run\",\n    },\n    stdio: [\"ignore\", \"pipe\", \"pipe\"],\n  });\n  child.stderr?.on(\"data\", (chunk) => {\n    logs += chunk.toString();\n  });\n  const startup = new Promise<void>((resolve, reject) => {\n    const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${logs}`)), 10000);\n    child.once(\"exit\", (code) => {\n      clearTimeout(timer);\n      reject(new Error(`Server exited ${code}: ${logs}`));\n    });\n    child.stdout?.on(\"data\", (chunk) => {\n      for (const line of chunk.toString().trim().split(\"\\n\")) {\n        const message = JSON.parse(line);\n        if (message.listening) {\n          base = `http://127.0.0.1:${message.listening.port}`;\n          clearTimeout(timer);\n          resolve();\n        }\n      }\n    });\n  });\n  await startup;\n});\n\nafterAll(async () => {\n  if (child && child.exitCode === null) {\n    const stopped = once(child, \"exit\");\n    child.kill(\"SIGTERM\");\n    await stopped;\n  }\n  if (dir) await rm(dir, { recursive: true, force: true });\n});\n\ndescribe(\"search request built by the interface\", () => {\n  test(\"finds catalog products with the url produced by searchUrl\", async () => {\n    const response = await fetch(`${base}${searchUrl(\"Книга\")}`);\n    expect(response.status).toBe(200);\n    expect(await response.json()).toEqual({\n      products: [{ id: 1, name: \"Книга об архитектуре\", price: 240000, active: 1 }],\n    });\n  });\n});\n"
+ },
+ "regression": {
+  "failedOnBase": true,
+  "failedTests": 1,
+  "runtimeErrors": 0,
+  "output": "search request built by the interface finds catalog products with the url produced by searchUrl\nAssertionError: expected 500 to be 200 // Object.is equality\n    at .var/work/run-b4PaO8/app/tests/search-client-contract.test.ts:62:29\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file://.var/work/run-b4PaO8/app/node_modules/.pnpm/vitest@5.1.0_@opentelemetry+api@1.10.0_@types+node@26.6.6_vite@8.4.5_@types+node@26.6.6_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/run.CjdgFZiW.js:2801:20\n\nAssertionError: expected 500 to be 200 // Object.is equality\n    at .var/work/run-b4PaO8/app/tests/search-client-contract.test.ts:62:29\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file://.var/work/run-b4PaO8/app/node_modules/.pnpm/vitest@5.1.0_@opentelemetry+api@1.10.0_@types+node@26.6.6_vite@8.4.5_@types+node@26.6.6_jiti@2.7.0_yaml@2.9.1_/node_modules/vitest/dist/chunks/run.CjdgFZiW.js:2801:20"
+ },
+ "checks": {
+  "passed": true,
+  "output": "make test: ok\nmake lint: ok"
+ },
+ "localCommitSha": "d51be420cc6481e5131bcb4c97c3ecbae695e011",
+ "treeSha": "a6198a212c68ebfbf0dcdfd7ce486f3e51cfc14a",
+ "patch": "diff --git a/public/api.js b/public/api.js\nindex 0f6f21c..ad17e86 100644\n--- a/public/api.js\n+++ b/public/api.js\n@@ -1,3 +1,3 @@\n export function searchUrl(term) {\n-  return `/api/search?query=${encodeURIComponent(term)}`;\n+  return `/api/search?q=${encodeURIComponent(term)}`;\n }\ndiff --git a/tests/search-client-contract.test.ts b/tests/search-client-contract.test.ts\nnew file mode 100644\nindex 0000000..1ccab79\n--- /dev/null\n+++ b/tests/search-client-contract.test.ts\n@@ -0,0 +1,67 @@\n+import { afterAll, beforeAll, describe, expect, test } from \"vitest\";\n+import { spawn, type ChildProcess } from \"node:child_process\";\n+import { mkdtemp, rm } from \"node:fs/promises\";\n+import { tmpdir } from \"node:os\";\n+import { join } from \"node:path\";\n+import { once } from \"node:events\";\n+import { searchUrl } from \"../public/api.js\";\n+\n+let child: ChildProcess;\n+let dir: string;\n+let base: string;\n+let logs = \"\";\n+\n+beforeAll(async () => {\n+  dir = await mkdtemp(join(tmpdir(), \"incident-lab-search-test-\"));\n+  child = spawn(process.execPath, [\"src/server.ts\"], {\n+    env: {\n+      ...process.env,\n+      DATA_DIR: dir,\n+      PORT: \"0\",\n+      HOST: \"127.0.0.1\",\n+      RELEASE: \"test-sha\",\n+      RUN_ID: \"test-run\",\n+    },\n+    stdio: [\"ignore\", \"pipe\", \"pipe\"],\n+  });\n+  child.stderr?.on(\"data\", (chunk) => {\n+    logs += chunk.toString();\n+  });\n+  const startup = new Promise<void>((resolve, reject) => {\n+    const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${logs}`)), 10000);\n+    child.once(\"exit\", (code) => {\n+      clearTimeout(timer);\n+      reject(new Error(`Server exited ${code}: ${logs}`));\n+    });\n+    child.stdout?.on(\"data\", (chunk) => {\n+      for (const line of chunk.toString().trim().split(\"\\n\")) {\n+        const message = JSON.parse(line);\n+        if (message.listening) {\n+          base = `http://127.0.0.1:${message.listening.port}`;\n+          clearTimeout(timer);\n+          resolve();\n+        }\n+      }\n+    });\n+  });\n+  await startup;\n+});\n+\n+afterAll(async () => {\n+  if (child && child.exitCode === null) {\n+    const stopped = once(child, \"exit\");\n+    child.kill(\"SIGTERM\");\n+    await stopped;\n+  }\n+  if (dir) await rm(dir, { recursive: true, force: true });\n+});\n+\n+describe(\"search request built by the interface\", () => {\n+  test(\"finds catalog products with the url produced by searchUrl\", async () => {\n+    const response = await fetch(`${base}${searchUrl(\"Книга\")}`);\n+    expect(response.status).toBe(200);\n+    expect(await response.json()).toEqual({\n+      products: [{ id: 1, name: \"Книга об архитектуре\", price: 240000, active: 1 }],\n+    });\n+  });\n+});\n",
+ "verification": {
+  "passed": true,
+  "targetPassed": true,
+  "controlsPassed": true,
+  "release": "d51be420cc6481e5131bcb4c97c3ecbae695e011",
+  "runId": "verify-65eb7b6b",
+  "errors": 0,
+  "successes": 3,
+  "checks": [
+   {
+    "name": "control:catalog",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "control:cart",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "control:coupon",
+    "status": 201,
+    "passed": true
+   },
+   {
+    "name": "target:search:0",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "target:search:1",
+    "status": 200,
+    "passed": true
+   },
+   {
+    "name": "target:search:2",
+    "status": 200,
+    "passed": true
+   }
+  ]
+ },
+ "commitSha": "1cfc81ea2f1045ff7840a9fe24186dfc26c45f28"
+}
