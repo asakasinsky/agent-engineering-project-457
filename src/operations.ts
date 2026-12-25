@@ -1,4 +1,8 @@
 import { CheckError, isRecord, resolveConfig } from "./config.ts";
+import { calibrate, compare } from "./evals/compare.ts";
+import { grade } from "./evals/grade.ts";
+import { judge } from "./evals/judge.ts";
+import { suite } from "./evals/suite.ts";
 import { ingest, type SdkEvent } from "./incident.ts";
 import { ALL_TOOLS, callTool, type ToolResult } from "./tools.ts";
 import { investigate, publishIssue, runWorkflow } from "./workflow.ts";
@@ -40,6 +44,16 @@ export async function check(body: unknown): Promise<unknown> {
         return await publishIssue(body);
       case "run":
         return await runWorkflow(body.input);
+      case "grade":
+        return await grade(body.run, body.label);
+      case "suite":
+        return await suite(body);
+      case "compare":
+        return compare(body.left, body.right, body.seed);
+      case "judge":
+        return await judge(body.run, body.model);
+      case "calibrate":
+        return calibrate(body.rows);
       default:
         return { error: "UNKNOWN_OPERATION" };
     }

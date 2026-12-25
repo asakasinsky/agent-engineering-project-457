@@ -116,6 +116,34 @@ make run INPUT=var/run-input.json ARGS="--phase ci"
 
 Повторный запуск находит issue по ключу инцидента и PR по ветке, дубли не создаются. Когда ответ GitHub на запись потерян, программа сначала сверяет состояние репозитория и повторяет запись только после подтверждения, что её нет. Файл из `statePath` хранит ключ, релиз, стадию и ссылки. Он относится к одной версии приложения: для другого SHA программа останавливается с `STATE_INPUT_MISMATCH`, поэтому новому SHA задайте новый `statePath`.
 
+## Эвалы
+
+Корпус, разметка и единицы оценки описаны в `evals/README.md`. Команды читают ключ
+модели из `.env`.
+
+```bash
+make eval ARGS="labels"                       # разметка: целевые запросы падают на исходных версиях
+make eval ARGS="graders --out reports/graders.md"   # таблица принятия грейдера
+make eval ARGS="suite --config evals/configs/baseline.json --split dev --repeats 3 --out var/evals/baseline.json"
+make eval ARGS="compare var/evals/baseline.json var/evals/candidate.json"
+make eval ARGS="judge var/runs/<запись>.json --config evals/configs/baseline.json"
+make eval ARGS="calibrate examples/calibration-input.json"
+```
+
+`suite` запускает каждый случай с `dryRun=true` в новой рабочей копии и с новой базой,
+после каждой попытки пишет файл `<out>.partial` и при повторном запуске продолжает с
+него. Ключи `--max-attempts`, `--max-model-calls` и `--max-minutes` ограничивают
+запуск: при остановке отчёт содержит выполненные попытки и код `ATTEMPT_BUDGET`,
+`MODEL_BUDGET` или `TIME_BUDGET`. Отчёт хранит версии агента, приложения, корпуса,
+разметки, грейдера, инструментов и модели. Попытки с подставной моделью помечены
+`mode=mock` и в показатель качества не входят.
+
+Грейдер (`src/evals/grade.ts`) читает записи обвязки и не зовёт функции агента, которые
+разрешают публикацию. Для случаев корпуса он дополнительно накладывает изменённые
+файлы кандидата на чистую копию исходной версии и сверяет ответы приложения с
+ожиданиями из разметки. Операции `grade`, `suite`, `compare`, `judge` и `calibrate`
+доступны и через `POST /check`.
+
 ## Модель
 
 Поле `model.provider` выбирает способ доступа:
