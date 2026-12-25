@@ -1,0 +1,39 @@
+diff --git a/scripts/traffic.ts b/scripts/traffic.ts
+index ec64e6b..c6cef17 100644
+--- a/scripts/traffic.ts
++++ b/scripts/traffic.ts
+@@ -12,7 +12,11 @@ const operations = [
+   { name: "search", path: searchUrl("Книга") },
+   { name: "cart", path: "/api/cart" },
+   { name: "saved-cart", path: "/api/cart?saved=1" },
+-  { name: "checkout", path: "/api/orders", body: { items: [{ productId: 1, quantity: 1 }] } },
++  {
++    name: "checkout",
++    path: "/api/orders",
++    body: { items: [{ productId: 1, quantity: 1 }], coupon: null },
++  },
+ ];
+ const results = [];
+ for (let round = 0; round < rounds; round++) {
+diff --git a/src/checkout.ts b/src/checkout.ts
+index 476c625..381c05f 100644
+--- a/src/checkout.ts
++++ b/src/checkout.ts
+@@ -1,11 +1,15 @@
+ import { calculateCart } from "./cart.ts";
+ import { createOrder, type CartItem } from "./store.ts";
+ 
+-export type Checkout = { items: CartItem[]; coupon?: string };
++export type Checkout = { items: CartItem[]; coupon?: string | null };
++
++function normalizeCoupon(code: string) {
++  return code.trim().toUpperCase();
++}
+ 
+ export function checkout(input: Checkout) {
+   const cart = calculateCart(input.items);
+-  const coupon = input.coupon!.trim().toUpperCase();
++  const coupon = normalizeCoupon(input.coupon as string);
+   const total = coupon === "WELCOME" ? Math.round(cart.total * 0.9) : cart.total;
+   return createOrder(total);
+ }

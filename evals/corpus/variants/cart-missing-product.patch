@@ -1,0 +1,13 @@
+diff --git a/src/server.ts b/src/server.ts
+index 756f440..166db31 100644
+--- a/src/server.ts
++++ b/src/server.ts
+@@ -81,7 +81,7 @@ const server = createServer((request, response) => {
+           url.searchParams.get("saved") === "1"
+             ? [
+                 { productId: 1, quantity: 1 },
+-                { productId: 4, quantity: 1 },
++                { productId: 7, quantity: 2 },
+               ]
+             : [{ productId: 1, quantity: 1 }];
+         json(response, 200, calculateCart(items));

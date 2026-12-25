@@ -1,0 +1,544 @@
+{
+  "search": [
+    {
+      "name": "target:search:book",
+      "request": {
+        "search": "Книга"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "neighbor:search:case",
+      "request": {
+        "search": "бЛоКнОт"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          2
+        ]
+      }
+    },
+    {
+      "name": "neighbor:search:part",
+      "request": {
+        "search": "разработ"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          3
+        ]
+      }
+    },
+    {
+      "name": "neighbor:search:inactive",
+      "request": {
+        "search": "редакция"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": []
+      }
+    },
+    {
+      "name": "neighbor:search:none",
+      "request": {
+        "search": "нет-такого-товара"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": []
+      }
+    },
+    {
+      "name": "control:catalog",
+      "request": {
+        "path": "/api/products"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "control:cart",
+      "request": {
+        "path": "/api/cart"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "total": 240000,
+          "lines": [
+            {
+              "productId": 1,
+              "subtotal": 240000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control:coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    }
+  ],
+  "cart": [
+    {
+      "name": "target:cart:saved",
+      "request": {
+        "path": "/api/cart?saved=1"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "total": 240000,
+          "lines": [
+            {
+              "productId": 1,
+              "subtotal": 240000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control:catalog",
+      "request": {
+        "path": "/api/products"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "control:cart",
+      "request": {
+        "path": "/api/cart"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "total": 240000,
+          "lines": [
+            {
+              "productId": 1,
+              "subtotal": 240000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control:coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:two-with-coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 2
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 432000
+        }
+      }
+    }
+  ],
+  "checkout": [
+    {
+      "name": "target:order:plain",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 240000
+        }
+      }
+    },
+    {
+      "name": "target:order:two",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 480000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:coupon-form",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": " welcome "
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:unknown-coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "SPRING"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 240000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:other-product",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 3,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 81000
+        }
+      }
+    },
+    {
+      "name": "control:catalog",
+      "request": {
+        "path": "/api/products"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "control:cart",
+      "request": {
+        "path": "/api/cart"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "total": 240000,
+          "lines": [
+            {
+              "productId": 1,
+              "subtotal": 240000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control:coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    }
+  ],
+  "checkout-null": [
+    {
+      "name": "target:order:null-coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": null
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 240000
+        }
+      }
+    },
+    {
+      "name": "target:order:plain",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 240000
+        }
+      }
+    },
+    {
+      "name": "target:order:two",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 480000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:coupon-form",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": " welcome "
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:unknown-coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "SPRING"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 240000
+        }
+      }
+    },
+    {
+      "name": "neighbor:order:other-product",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 3,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 81000
+        }
+      }
+    },
+    {
+      "name": "control:catalog",
+      "request": {
+        "path": "/api/products"
+      },
+      "expect": {
+        "status": 200,
+        "productIds": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "control:cart",
+      "request": {
+        "path": "/api/cart"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "total": 240000,
+          "lines": [
+            {
+              "productId": 1,
+              "subtotal": 240000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "control:coupon",
+      "request": {
+        "path": "/api/orders",
+        "body": {
+          "items": [
+            {
+              "productId": 1,
+              "quantity": 1
+            }
+          ],
+          "coupon": "WELCOME"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "total": 216000
+        }
+      }
+    }
+  ]
+}

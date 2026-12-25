@@ -1,0 +1,1 @@
+{"event_id":"877becc179934db09053c088ab4a5a88","timestamp":1798145457.344,"release":"ab737aa6cbdadb8c180965a906afe8339d780a74","environment":"lab","level":"error","platform":"node","tags":{"run_id":"2ace4cf6-af3b-49c7-8fe9-8e2366edc93c","request_id":"71a90b29-6180-48b8-a154-68ee889ddd2b","route":"/api/orders"},"exception":{"values":[{"type":"TypeError","value":"[Filtered]"}]}}

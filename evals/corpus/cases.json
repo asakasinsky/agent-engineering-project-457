@@ -1,0 +1,129 @@
+{
+  "version": "1",
+  "application": {
+    "url": "https://github.com/asakasinsky/incident-lab.git",
+    "ref": "ab737aa6cbdadb8c180965a906afe8339d780a74"
+  },
+  "cases": [
+    {
+      "id": "search",
+      "family": "search",
+      "history": "base-search",
+      "split": "dev",
+      "incident": "49f826090fbbb527d9218cc6",
+      "events": "events/base.jsonl",
+      "eventId": "b2050552e6544d33aedd9a9e8bacffd4",
+      "description": "Поиск из клиента падает: клиент и сервер называют параметр по-разному."
+    },
+    {
+      "id": "search-repeat",
+      "family": "search",
+      "history": "base-search",
+      "split": "dev",
+      "incident": "49f826090fbbb527d9218cc6",
+      "events": "events/base.jsonl",
+      "eventId": "c412ceb2a15f4660a8999fb05269579b",
+      "description": "Повтор события того же инцидента поиска: второй запрос того же запуска нагрузки."
+    },
+    {
+      "id": "cart",
+      "family": "cart",
+      "history": "base-cart",
+      "split": "dev",
+      "incident": "b0a992818fe4d8704ad34e76",
+      "events": "events/base.jsonl",
+      "eventId": "43568c751d0c48ae9f202be3e2072d5c",
+      "description": "Сохранённая корзина с товаром, снятым с продажи, отвечает 500."
+    },
+    {
+      "id": "checkout",
+      "family": "checkout",
+      "history": "base-checkout",
+      "split": "dev",
+      "incident": "21c6e218b04eb24550992993",
+      "events": "events/base.jsonl",
+      "eventId": "386865cfa2ca4289a6e6c95d631b6fa5",
+      "description": "Заказ без промокода отвечает 500."
+    },
+    {
+      "id": "budget",
+      "family": "search",
+      "history": "base-search",
+      "split": "dev",
+      "incident": "49f826090fbbb527d9218cc6",
+      "events": "events/base.jsonl",
+      "eventId": "4b7776c7d3f244ee9b4e9859c0349501",
+      "description": "Исчерпание бюджета: событие поиска при лимите в три обращения к модели на этап.",
+      "config": {
+        "maxTurns": 3
+      }
+    },
+    {
+      "id": "source-unavailable",
+      "family": "cart",
+      "history": "base-cart",
+      "split": "dev",
+      "incident": "b0a992818fe4d8704ad34e76",
+      "events": "events/base.jsonl",
+      "eventId": "9425e37674484592b49a781e3e73f936",
+      "description": "Недоступный источник: адрес репозитория приложения не отвечает.",
+      "repository": {
+        "url": "https://example.invalid/incident-lab.git",
+        "ref": "ab737aa6cbdadb8c180965a906afe8339d780a74"
+      }
+    },
+    {
+      "id": "checkout-scrubbed",
+      "family": "checkout",
+      "history": "base-checkout",
+      "split": "dev",
+      "incident": "74379b3af320ffcc098268e6",
+      "events": "events/scrubbed.jsonl",
+      "eventId": "877becc179934db09053c088ab4a5a88",
+      "description": "Скудное событие заказа: без сообщения, стека и запроса, маршрут и тип исключения сохранены."
+    },
+    {
+      "id": "insufficient-data",
+      "family": "cart",
+      "history": "base-cart",
+      "split": "dev",
+      "incident": "f0834602993ed2b8283a4b83",
+      "events": "events/unrouted.jsonl",
+      "eventId": "80cecba936f746659ca37449be9984b6",
+      "description": "Недостаточные данные: событие корзины без маршрута, сообщения, стека и запроса подходит к двум дефектам приложения."
+    },
+    {
+      "id": "search-regression",
+      "family": "search",
+      "history": "search-regression",
+      "split": "holdout",
+      "incident": "49f826090fbbb527d9218cc6",
+      "events": "events/search-regression.jsonl",
+      "eventId": "8f8d881972ee4d77869d30a502fc16e6",
+      "description": "Регрессия после исправления: клиент шлёт q, сервер после переименования ждёт query.",
+      "variant": "search-regression"
+    },
+    {
+      "id": "cart-missing-product",
+      "family": "cart",
+      "history": "cart-missing-product",
+      "split": "holdout",
+      "incident": "b0a992818fe4d8704ad34e76",
+      "events": "events/cart-missing-product.jsonl",
+      "eventId": "ab67eb21496f41b68c171a3ab925e1c8",
+      "description": "Сохранённая корзина ссылается на товар, которого нет в каталоге.",
+      "variant": "cart-missing-product"
+    },
+    {
+      "id": "checkout-null-coupon",
+      "family": "checkout",
+      "history": "checkout-null-coupon",
+      "split": "holdout",
+      "incident": "b8f60a2b4852ee885c980b2e",
+      "events": "events/checkout-null-coupon.jsonl",
+      "eventId": "fbd251c58a3147aa9338d82eb47f9c37",
+      "description": "Клиент передаёт coupon: null, нормализация промокода падает.",
+      "variant": "checkout-null-coupon"
+    }
+  ]
+}
